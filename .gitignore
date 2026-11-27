@@ -50,3 +50,7 @@ next-env.d.ts
 /test-results
 /playwright-report
 /.claude
+
+# Server: NEXT_PUBLIC-Werte fürs Bauen (vom Admin-Panel gepflegt)
+build-public.env
+docker-compose.server.yml
