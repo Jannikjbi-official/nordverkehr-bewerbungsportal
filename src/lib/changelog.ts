@@ -85,6 +85,15 @@ export const versionLabel = (e: Pick<ChangelogEntry, "version">) => `Version ${e
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "v1.5",
+    version: "1.5",
+    date: "2026-11-28",
+    title: "Bausteine einfacher",
+    items: [
+      { kind: "besser", text: "**Bausteine** – ein gewählter Baustein ersetzt jetzt den ganzen Text, statt angehängt zu werden. Pro Nachricht gibt es immer nur einen Baustein; Betreff, Rückfrage-Frist und Status kommen vom gewählten Baustein." },
+    ],
+  },
+  {
     id: "v1.4",
     version: "1.4",
     date: "2026-11-15",
