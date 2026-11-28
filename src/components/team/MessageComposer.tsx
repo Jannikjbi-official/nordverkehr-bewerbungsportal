@@ -90,16 +90,22 @@ export function MessageComposer({ applicationId, publicId, templates, vars, sugg
   const needsGrund = /\{grund\}/.test(body);
 
   function insert(t: Template) {
-    // Betreff: erster gewählter Baustein bestimmt den Titel, solange niemand ihn selbst geändert hat
-    if (!titleTouched && used.length === 0) setTitle(subjectFromTemplateTitle(t.title));
-    setBody((b) => (b.trim() ? `${b.trimEnd()}\n\n${t.body}` : t.body));
-    setUsed((u) => (u.includes(t.id) ? u : [...u, t.id]));
-    if (t.category === "RUECKFRAGE" && !expectTouched) setExpectReply(true);
-    // Annahme-/Absage-Baustein → Status gleich mit setzen (sichtbar unten, abwählbar)
+    // Immer nur EIN Baustein: ein neuer ersetzt den Text (und was der alte Baustein mitgebracht hat) komplett
+    if (!titleTouched) setTitle(subjectFromTemplateTitle(t.title));
+    setBody(t.body);
+    setUsed([t.id]);
+    if (!expectTouched) setExpectReply(t.category === "RUECKFRAGE");
+    // Annahme-/Absage-Baustein → Status gleich mit setzen (sichtbar unten, abwählbar);
+    // kam der Status vom vorigen Baustein, fällt er beim Wechsel weg
     const autoTo = AUTO_STATUS[t.category];
-    if (autoTo && !statusTouched && statusTargets.includes(autoTo)) {
-      setAlsoStatus(autoTo);
-      setStatusAuto(true);
+    if (!statusTouched) {
+      if (autoTo && statusTargets.includes(autoTo)) {
+        setAlsoStatus(autoTo);
+        setStatusAuto(true);
+      } else if (statusAuto) {
+        setAlsoStatus("");
+        setStatusAuto(false);
+      }
     }
     setSent(false);
     requestAnimationFrame(() => textarea.current?.focus());
