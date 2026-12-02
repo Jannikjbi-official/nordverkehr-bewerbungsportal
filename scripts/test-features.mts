@@ -810,7 +810,24 @@ try {
     await db.application.update({ where: { id: pr2.id }, data: { status: "IN_REVIEW" } });
     await changeStatus({ applicationId: pr2.id, to: "REJECTED", actorId: team.id });
     check((await db.application.findUniqueOrThrow({ where: { id: pr2.id } })).status === "REJECTED", "Absagen geht auch ohne zwei Prüfer");
+
+    // ── Team-Übersicht für jannikjbi.de: nur Zahlen, älteste offene, dringend ab 48 h
+    const { buildTeamOverview } = await import("../src/lib/team/overview");
+    const oldNew = await wlApp("Olga", "100000000000000409", "NV-W-7");
+    await db.application.update({ where: { id: oldNew.id }, data: { status: "SUBMITTED", submittedAt: new Date(Date.now() - 72 * 3_600_000) } });
+    await db.message.create({ data: { applicationId: oldNew.id, direction: "APPLICANT_TO_TEAM", body: "Geheimer Inhalt XYZ" } });
+    const ov = await buildTeamOverview(db);
+    const pt = (label: string) => ov.punkte.find((x) => x.label.startsWith(label));
+    const neuPt = pt("Neue Bewerbungen");
+    check(ov.portal === "NV-Bewerbung" && !!neuPt && neuPt.anzahl >= 1 && neuPt.dringend && !!neuPt.aeltestesSeit, "Übersicht: neue Bewerbungen gezählt, älter als 48 h = dringend");
+    check((pt("Ungelesene Antworten")?.anzahl ?? 0) >= 1, "Übersicht: ungelesene Antworten von Bewerbern");
+    check((pt("Brauchen noch eine zweite Bewertung")?.anzahl ?? 0) >= 1, "Übersicht: fehlende Zweitbewertung (bei 2 Prüfern)");
+    check((pt("Gespräch ohne Termin")?.anzahl ?? 0) >= 1, "Übersicht: Gespräch ohne Termin");
+    const raw = JSON.stringify(ov);
+    check(!raw.includes("Olga") && !raw.includes("100000000000000409") && !raw.includes("XYZ") && !raw.includes("NV-W-7"), "Übersicht: keine Namen, IDs oder Inhalte");
     await saveSettings({ "rating.requiredRaters": 0 }, team.id);
+    check(!(await buildTeamOverview(db)).punkte.some((x) => x.label.includes("zweite Bewertung")), "Übersicht: ohne Prüfer-Hürde kein Punkt „zweite Bewertung“");
+    await db.application.delete({ where: { id: oldNew.id } });
     await saveSettings({ "discord.autoRoleOnAccept": false, "discord.acceptExtraRoleIds": "", "discord.welcomeChannelId": "" }, team.id);
   }
 

@@ -88,7 +88,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     id: "v1.6",
     version: "1.6",
     date: "2026-12-02",
-    title: "Whitelist-Warteliste, zwei Prüfer, Erinnerungen",
+    title: "Whitelist-Warteliste, zwei Prüfer, Erinnerungen, Team-Übersicht",
     items: [
       { kind: "neu", text: "**Whitelist-Warteliste** – unter Admin → Bewerbungen & Ablauf gibt es eine Whitelist-Grenze. Ist sie erreicht, kommen weitere Annahmen auf die Warteliste: Der Bewerber sieht seinen Platz im Portal und rückt automatisch nach, sobald ein Platz frei wird – mit Rollen, Nachricht und Bot-Log." },
       { kind: "neu", text: "**Rollen pro Stelle** – bei der Annahme kann jede Stelle weitere Rollen vergeben und Rollen wegnehmen (z. B. „Einreise“), auch bei Whitelist und Beta. Beim Zurücknehmen dreht der Bot das wieder um." },
@@ -96,6 +96,7 @@ export const CHANGELOG: ChangelogEntry[] = [
       { kind: "neu", text: "**Zwei Prüfer** – ins Gespräch oder zur Annahme geht es erst, wenn zwei Teammitglieder den Bewertungsbogen ausgefüllt haben (einstellbar). Der Bogen zeigt „Prüfer 1 von 2“." },
       { kind: "neu", text: "**Abweichung im Bewertungsbogen** – neben dem Durchschnitt steht jetzt, wie weit die Prüfer auseinanderliegen. Kriterien mit großem Unterschied sind markiert, damit ihr sie besprecht." },
       { kind: "besser", text: "**Gesprächserinnerungen** – Bewerber bekommen zusätzlich kurz vor dem Gespräch eine DM (mit „Ich kann nicht“). Hat die Bewerbung noch keinen Betreuer, erinnert der Bot die Person, die den Termin angelegt hat." },
+      { kind: "neu", text: "**Team-Übersicht** – jannikjbi.de (Admin → Team) zeigt jetzt auch, was im Bewerbungsportal offen ist: neue Bewerbungen, ungelesene Antworten, fehlende Zweitbewertungen, Gespräche der nächsten 24 Stunden und die Warteliste. Übertragen werden nur Zahlen, keine Namen oder Inhalte." },
     ],
   },
   {
