@@ -1,9 +1,8 @@
+import { connection } from "next/server";
 import { db } from "@/lib/db";
 import { rateLimit } from "@/lib/rate-limit";
 import { buildTeamOverview, overviewToken } from "@/lib/team/overview";
 import { tokenMatches } from "@/lib/whitelist/webhook";
-
-export const dynamic = "force-dynamic";
 
 /**
  * Team-Übersicht für jannikjbi.de (nur lesen, nur Zahlen):
@@ -11,6 +10,8 @@ export const dynamic = "force-dynamic";
  * Ohne gesetztes Token oder mit falschem Token gibt es die Seite nicht (404).
  */
 export async function GET(req: Request) {
+  // Immer zur Laufzeit beantworten (Token aus der Umgebung), nie beim Build vorberechnen
+  await connection();
   const token = overviewToken();
   if (!token || !tokenMatches(req.headers.get("authorization"), token)) {
     return new Response("Nicht gefunden", { status: 404, headers: { "cache-control": "no-store" } });

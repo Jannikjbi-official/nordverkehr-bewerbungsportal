@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import { db } from "@/lib/db";
 import { apiToken, tokenMatches } from "@/lib/whitelist/webhook";
 import { rateLimit } from "@/lib/rate-limit";
@@ -9,6 +10,8 @@ import { rateLimit } from "@/lib/rate-limit";
  * Ohne gesetztes Token gibt es den Export nicht (404).
  */
 export async function GET(req: Request) {
+  // Immer zur Laufzeit beantworten (Token aus der Umgebung), nie beim Build vorberechnen
+  await connection();
   const token = apiToken();
   if (!token) return new Response("Nicht gefunden", { status: 404 });
   if (!tokenMatches(req.headers.get("authorization"), token)) {
