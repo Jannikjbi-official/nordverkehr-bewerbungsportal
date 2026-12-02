@@ -475,7 +475,16 @@ const MIGRATIONS: { id: string; run: (db: PrismaClient, opts: Options) => Promis
     id: "2026-11-bausteine-global",
     run: async (db, o) => (o.dryRun ? 0 : (await import("@/lib/setup/base-seed")).ensureGlobalTemplates(db)),
   },
+  // Neue Erinnerung an den Bewerber kurz vor dem Gespräch: für schon vereinbarte Termine einplanen
+  { id: "2026-12-erinnerung-bewerber", run: (db, o) => (o.dryRun ? Promise.resolve(0) : planApplicantReminders(db)) },
 ];
+
+async function planApplicantReminders(db: PrismaClient, now = new Date()) {
+  const apps = await db.application.findMany({ where: { status: "INTERVIEW", interviewAt: { gt: now } }, select: { id: true } });
+  const { syncInterview } = await import("@/lib/team/interview-sync");
+  for (const a of apps) await syncInterview(a.id, now).catch((e) => console.error("[setup] Erinnerung", e));
+  return apps.length;
+}
 
 /** „TeamSpeak-Channel …“ in Notizen → Discord-Sprachkanal (rein, für Tests) */
 export const noteOnDiscord = (note: string) => note.replace(/TeamSpeak[- ]?(?:Channel|Kanal)/gi, "Discord-Sprachkanal").replace(/TeamSpeak/gi, "Discord");

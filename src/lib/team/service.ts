@@ -17,6 +17,7 @@ import { isRejectionCategory } from "@/lib/applications/rejection";
 import { avatarUrl } from "@/lib/discord/snowflake";
 import { STATUS_LABEL } from "@/lib/applications/status";
 import { clearPastInterview, releaseFutureSlot } from "@/lib/team/slots";
+import { enqueueWhitelistWebhook, isWhitelistKind, lockWhitelist, mustWait, promoteFromWaitlistLater, waitlistText, whitelistEvent, whitelistUsage } from "@/lib/whitelist/waitlist";
 
 type Actor = { id: string; globalName: string | null; username: string; discordId: string; avatar: string | null; isAdmin: boolean };
 const actorName = (a: { globalName: string | null; username: string }) => a.globalName || a.username;
@@ -54,10 +55,27 @@ export async function changeStatus(opts: {
     const block = await interviewBlockReason(app.id, settings["interview.minStars"]);
     if (block) throw new UserFacingError(block);
   }
+  // Zwei (bzw. X) Prüfer: vor Gespräch und Annahme braucht es so viele eigene Bewertungen
+  if (opts.to === "INTERVIEW" || opts.to === "ACCEPTED") {
+    const block = await ratersBlockReason(app.id, settings["rating.requiredRaters"], opts.to);
+    if (block) throw new UserFacingError(block);
+  }
   const now = new Date();
   const jobIds: string[] = [];
+  const whitelist = isWhitelistKind(kind.key);
+  // Angenommen, aber Whitelist voll → Warteliste (Platz für die Nachricht)
+  let waitPlace: number | null = null;
+  const leavingAccepted = app.status === "ACCEPTED" && opts.to !== "ACCEPTED";
+  const wasWaiting = app.status === "ACCEPTED" && !!app.waitlistedAt;
 
   await db.$transaction(async (tx) => {
+    let waitlisted = false;
+    if (opts.to === "ACCEPTED" && whitelist && !app.isTest && settings["whitelist.limit"] > 0) {
+      await lockWhitelist(tx);
+      const usage = await whitelistUsage(tx, settings["whitelist.limit"]);
+      waitlisted = mustWait({ kind: kind.key, isTest: app.isTest, limit: usage.limit, occupied: usage.occupied });
+      if (waitlisted) waitPlace = usage.waiting + 1;
+    }
     await tx.application.update({
       where: { id: app.id },
       data: {
@@ -67,6 +85,9 @@ export async function changeStatus(opts: {
         decidedById: FINAL.includes(opts.to) ? opts.actorId : null,
         rejectionReason: opts.to === "REJECTED" ? (opts.reason ?? app.rejectionReason) : null,
         rejectionCategory: opts.to === "REJECTED" ? (isRejectionCategory(opts.category) ? opts.category : app.rejectionCategory) : null,
+        // Warteliste: nur solange „Angenommen“; neue Annahme beginnt ohne Nachrück-Vermerk
+        waitlistedAt: waitlisted ? now : null,
+        waitlistPromotedAt: null,
         // Angenommen → Probezeit startet (Einarbeitung siehe lib/team/onboarding.ts) – nur im Team
         ...(opts.to === "ACCEPTED" && kind.teamFeatures && settings["onboarding.probationDays"] > 0
           ? { probationUntil: new Date(now.getTime() + settings["onboarding.probationDays"] * 86_400_000) }
@@ -106,24 +127,53 @@ export async function changeStatus(opts: {
     });
 
     const e = env();
-    // Annahme: Rollen (Stelle + zusätzliche) und Namens-Präfix; Zurücknehmen: wieder entfernen
-    const accepting = opts.to === "ACCEPTED";
-    const reverting = app.status === "ACCEPTED" && !accepting && settings["discord.revertOnUnaccept"];
+    // Annahme: Rollen (Stelle + weitere der Stelle + allgemeine Zusatzrollen) und Namens-Präfix;
+    // Zurücknehmen: wieder entfernen. Auf der Warteliste gibt es (noch) keine Rollen.
+    const accepting = opts.to === "ACCEPTED" && !waitlisted;
+    const reverting = leavingAccepted && !wasWaiting && settings["discord.revertOnUnaccept"];
     if ((accepting || reverting) && settings["discord.autoRoleOnAccept"] && e.DISCORD_GUILD_ID) {
-      const { acceptRoles, enqueueMemberChanges } = await import("@/lib/discord/roles");
+      const { acceptRoles, enqueueMemberChanges, removeRolesOnAccept } = await import("@/lib/discord/roles");
+      // Allgemeine Zusatzrollen (z. B. „Team“) und Namens-Präfix nur für Team-Bewerbungen
+      const roles = acceptRoles(app.position, kind.teamFeatures ? settings["discord.acceptExtraRoleIds"] : "");
       jobIds.push(
         ...(await enqueueMemberChanges(tx, {
           mode: accepting ? "accept" : "revert",
           guildId: e.DISCORD_GUILD_ID,
           discordUserId: app.user.discordId,
-          // Zusatzrollen (z. B. „Team“) und Namens-Präfix nur für Team-Bewerbungen – Whitelist/Beta: nur die Rolle der Stelle
-          roles: acceptRoles(app.position, kind.teamFeatures ? settings["discord.acceptExtraRoleIds"] : ""),
+          roles,
+          removeRoles: removeRolesOnAccept(app.position, roles),
           nickPrefix: kind.teamFeatures ? app.position.nickPrefix : null,
           fallbackName: app.user.globalName || app.user.username,
           applicationId: app.id,
           publicId: app.publicId,
         })),
       );
+    }
+    // Whitelist-Schnittstelle zum Spielserver (Webhook, falls eingerichtet)
+    if (whitelist && !app.isTest && (accepting || (leavingAccepted && !wasWaiting))) {
+      const hook = await enqueueWhitelistWebhook(
+        tx,
+        whitelistEvent(accepting ? "whitelist.added" : "whitelist.removed", app, accepting ? "accepted" : "revoked", now),
+        app.id,
+      );
+      if (hook) jobIds.push(hook);
+    }
+    // Warteliste: Bewerber erfährt seinen Platz (Portal + DM)
+    if (waitlisted && waitPlace) {
+      const body = waitlistText(app.user.globalName || app.user.username, waitPlace);
+      const message = await tx.message.create({ data: { applicationId: app.id, direction: "SYSTEM", body, deliveryStatus: "PENDING" } });
+      const dm = await enqueue(
+        {
+          type: "DM",
+          discordUserId: app.user.discordId,
+          purpose: "status",
+          message: buildApplicantMessage({ title: "Angenommen – du stehst auf der Warteliste", body, publicId: app.publicId, statusUrl: `${publicEnv.appUrl}/dashboard/${app.id}` }),
+        },
+        { tx, messageId: message.id, applicationId: app.id },
+      );
+      jobIds.push(dm.id);
+      const log = await botLog(`⏳ **${app.publicId}** angenommen, Whitelist voll – Warteliste Platz ${waitPlace}`, { tx, applicationId: app.id, url: `${publicEnv.appUrl}/team/bewerbungen/${app.id}` });
+      if (log) jobIds.push(log);
     }
     // Willkommensgruß im Teamchat (pingt nur die neue Person) – nur für neue Teammitglieder
     if (accepting && kind.teamFeatures && settings["discord.welcomeChannelId"] && !app.isTest) {
@@ -150,8 +200,10 @@ export async function changeStatus(opts: {
     const { takeSeat, returnSeat } = await import("@/lib/positions/schedule");
     await (opts.to === "ACCEPTED" ? takeSeat(db, app.id, app.positionId) : returnSeat(db, app.id, app.positionId)).catch((e) => console.error("[seats]", e));
   }
+  // Whitelist-Platz frei geworden → Warteliste rückt nach
+  if (whitelist && leavingAccepted && !wasWaiting && !app.isTest) await promoteFromWaitlistLater(db);
   // Termin-Abgleich (Discord-Event, Erinnerung an den Betreuer) – nur wenn ein Gespräch beteiligt ist
-  if (app.status === "INTERVIEW" || opts.to === "INTERVIEW" || app.interviewAt || app.discordEventId || app.teamReminderJobId) {
+  if (app.status === "INTERVIEW" || opts.to === "INTERVIEW" || app.interviewAt || app.discordEventId || app.teamReminderJobId || app.applicantReminderJobId) {
     const { syncInterviewLater } = await import("@/lib/team/interview-sync");
     await syncInterviewLater(app.id);
   }
@@ -187,6 +239,27 @@ export function interviewBlockText(overall: number | null, minStars: number, for
   if (overall === null) return `Phase 2 (Gespräch) erst nach der Bewertung: Bitte zuerst im Bewertungsbogen Sterne vergeben (mindestens ${format(minStars)} im Schnitt).`;
   if (overall < minStars) return `Unter ${format(minStars)} Sternen geht es nicht ins Gespräch (Team-Schnitt ${format(overall)}). Bewertung prüfen oder absagen.`;
   return null;
+}
+
+/** Hat dieser Bogen mindestens einen Punkt? */
+export const hasScores = (scores: unknown) => !!scores && typeof scores === "object" && Object.values(scores as Record<string, unknown>).some((v) => typeof v === "number");
+
+/**
+ * Zwei Prüfer pro Bewerbung: vor Gespräch und Annahme müssen mindestens `required`
+ * Teammitglieder eigene Punkte vergeben haben. 0 oder 1 = keine Hürde.
+ */
+export async function ratersBlockReason(applicationId: string, required: number, to: "INTERVIEW" | "ACCEPTED" = "INTERVIEW") {
+  if (required <= 1) return null;
+  const ratings = await db.rating.findMany({ where: { applicationId }, select: { scores: true } });
+  return ratersBlockText(ratings.filter((r) => hasScores(r.scores)).length, required, to);
+}
+
+/** Text für die Prüfer-Hürde (rein, für Tests und die Detailansicht). */
+export function ratersBlockText(raters: number, required: number, to: "INTERVIEW" | "ACCEPTED" = "INTERVIEW") {
+  if (required <= 1 || raters >= required) return null;
+  const step = to === "ACCEPTED" ? "Annahme" : "Gespräch";
+  const so = raters === 0 ? "hat noch niemand" : raters === 1 ? "hat 1 Teammitglied" : `haben ${raters} Teammitglieder`;
+  return `${step} erst nach ${required} Prüfern: Bisher ${so} den Bewertungsbogen ausgefüllt. Bitte eine Zweitmeinung anfragen.`;
 }
 
 export async function acceptBlockReason(applicationId: string, position: { minProVotes: number | null; requireAdminApproval: boolean }, actorId: string) {
@@ -259,7 +332,7 @@ export async function setClaim(opts: { applicationId: string; actor: Actor; acti
     data: { actorId: opts.actor.id, action: `application.${opts.action}`, targetType: "application", targetId: app.id, meta: { publicId: app.publicId } },
   });
   // Neuer Betreuer → Erinnerung vor dem Gespräch geht an ihn (nur bei Gespräch mit Termin)
-  if (app.status === "INTERVIEW" && (app.interviewAt || app.teamReminderJobId)) {
+  if (app.status === "INTERVIEW" && (app.interviewAt || app.teamReminderJobId || app.applicantReminderJobId)) {
     const { syncInterviewLater } = await import("@/lib/team/interview-sync");
     await syncInterviewLater(app.id);
   }

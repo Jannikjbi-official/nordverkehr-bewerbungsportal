@@ -29,6 +29,7 @@ import { getBotProfile } from "@/lib/discord/bot-profile";
 import { getAccess } from "@/lib/auth/user-access";
 import { applyGuildState, guildStateKnown } from "@/lib/applications/guild-watch";
 import { publicEnv } from "@/lib/env";
+import { waitlistPosition } from "@/lib/whitelist/waitlist";
 import { ACTIVE_STATUSES, FOLLOW_UP_DAYS, STATUS_LABEL, canFollowUp, statusHintFor, timelineFor, isInProcessing } from "@/lib/applications/status";
 import { formatAnswerForDisplay, type AnswerValue } from "@/lib/applications/form";
 import { getSettings } from "@/lib/settings";
@@ -315,7 +316,9 @@ async function Detail({ params, searchParams }: PageProps<"/dashboard/[id]">) {
         <aside className="space-y-6">
           <div className="nv-card p-5">
             <p className="nv-mono">Status</p>
-            <p className="mt-2 text-sm text-fg-2">{statusHintFor(app.status, kindOf(app.position.type.key))}</p>
+            <p className="mt-2 text-sm text-fg-2" data-testid="status-hint">
+              {statusHintFor(app.status, kindOf(app.position.type.key), await waitlistPosition(db, app))}
+            </p>
             <Timeline status={app.status} changes={app.statusChanges} interview={kindOf(app.position.type.key).interview} />
           </div>
           <div className="nv-card p-5 text-sm space-y-2">

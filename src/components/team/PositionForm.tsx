@@ -36,6 +36,8 @@ interface PositionData {
   ratingCriteria: string[];
   seats: number | null;
   nickPrefix: string | null;
+  acceptExtraRoleIds: string[];
+  acceptRemoveRoleIds: string[];
 }
 
 /** ISO → Wert für <input type="datetime-local"> (lokale Zeit des Browsers) */
@@ -72,6 +74,8 @@ const EMPTY: PositionData = {
   ratingCriteria: [],
   seats: null,
   nickPrefix: null,
+  acceptExtraRoleIds: [],
+  acceptRemoveRoleIds: [],
 };
 
 const slugify = (s: string) =>
@@ -93,6 +97,8 @@ export function PositionForm({ position, applicationCount = 0 }: { position: Pos
   const [chk, setChk] = useState((position?.reviewChecklist ?? []).join("\n"));
   const [crit, setCrit] = useState((position?.ratingCriteria ?? []).join("\n"));
   const [reqs, setReqs] = useState((position?.requirements ?? []).join("\n"));
+  const [extraRoles, setExtraRoles] = useState((position?.acceptExtraRoleIds ?? []).join(", "));
+  const [removeRoles, setRemoveRoles] = useState((position?.acceptRemoveRoleIds ?? []).join(", "));
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [pending, start] = useTransition();
@@ -102,11 +108,12 @@ export function PositionForm({ position, applicationCount = 0 }: { position: Pos
   };
   const lines = (s: string) => s.split("\n").map((l) => l.trim()).filter(Boolean);
   const optNum = (v: string) => (v === "" ? null : Number(v));
+  const roleIds = (s: string) => [...new Set(s.split(/[\s,]+/).map((x) => x.trim()).filter(Boolean))];
 
   function save() {
     setError(null);
     start(async () => {
-      const res = await savePositionAction({ ...p, tasks: lines(tasks), requirements: lines(reqs), interviewQuestions: lines(ivq), reviewChecklist: lines(chk), ratingCriteria: lines(crit), acceptRoleId: p.acceptRoleId || null, nickPrefix: p.nickPrefix?.trim() || null });
+      const res = await savePositionAction({ ...p, tasks: lines(tasks), requirements: lines(reqs), interviewQuestions: lines(ivq), reviewChecklist: lines(chk), ratingCriteria: lines(crit), acceptRoleId: p.acceptRoleId || null, nickPrefix: p.nickPrefix?.trim() || null, acceptExtraRoleIds: roleIds(extraRoles), acceptRemoveRoleIds: roleIds(removeRoles) });
       if (!res.ok) return setError(res.error);
       setSaved(true);
       if (!p.id) router.push(`/team/positionen/${res.data.id}`);
@@ -236,6 +243,40 @@ export function PositionForm({ position, applicationCount = 0 }: { position: Pos
             Discord-Rolle bei Annahme
           </label>
           <input id="p-role" className="nv-input font-mono text-sm" inputMode="numeric" placeholder="Rollen-ID (optional)" value={p.acceptRoleId ?? ""} onChange={(e) => set("acceptRoleId", e.target.value.trim() || null)} />
+        </div>
+        <div>
+          <label htmlFor="p-roles-extra" className="nv-field-label">
+            Weitere Rollen bei Annahme
+          </label>
+          <input
+            id="p-roles-extra"
+            className="nv-input font-mono text-sm"
+            inputMode="numeric"
+            placeholder="Rollen-IDs, durch Komma getrennt"
+            value={extraRoles}
+            onChange={(e) => {
+              setExtraRoles(e.target.value);
+              setSaved(false);
+            }}
+          />
+          <p className="nv-help mt-1">Gilt nur für diese Stelle, auch für Whitelist und Beta (z. B. „Bürger“ + „Neu in Hamburg“). Beim Zurücknehmen wieder entfernt.</p>
+        </div>
+        <div>
+          <label htmlFor="p-roles-remove" className="nv-field-label">
+            Rollen bei Annahme entfernen
+          </label>
+          <input
+            id="p-roles-remove"
+            className="nv-input font-mono text-sm"
+            inputMode="numeric"
+            placeholder="z. B. „Einreise“ / „Bewerber“"
+            value={removeRoles}
+            onChange={(e) => {
+              setRemoveRoles(e.target.value);
+              setSaved(false);
+            }}
+          />
+          <p className="nv-help mt-1">Diese Rollen nimmt der Bot bei Annahme weg und gibt sie beim Zurücknehmen zurück. Alles nur mit „Rolle bei Annahme vergeben“ (Admin → Discord).</p>
         </div>
         <div>
           <label htmlFor="p-nick" className="nv-field-label">

@@ -6,7 +6,7 @@ import { useEffect, useState, useTransition } from "react";
 import { Robot, Star } from "@phosphor-icons/react/ssr";
 import { overrideAiConsentAction, rateAction, rescoreAction } from "@/app/actions/team";
 import { confirmDialog } from "@/components/ConfirmDialog";
-import { RATING_CRITERIA, STANDARD_CRITERIA, formatScore, summarizeRatings, type Criterion, type CriterionKey, type RatingSummary, type Scores } from "@/lib/team/ratings";
+import { RATING_CRITERIA, STANDARD_CRITERIA, disagreements, formatScore, summarizeRatings, type Criterion, type CriterionKey, type RatingSummary, type Scores } from "@/lib/team/ratings";
 
 export type AiRatingView =
   | { kind: "scores"; scores: Scores; reasons: Partial<Record<CriterionKey, string>>; fazit: string | null; at: string }
@@ -33,6 +33,8 @@ export function RatingPanel({
   criteria = STANDARD_CRITERIA,
   consentGrantedAt = null,
   blind = false,
+  requiredRaters = 0,
+  disagreeAt = 2,
 }: {
   applicationId: string;
   /** Kriterien der Stelle (eigener Bogen oder Standard) */
@@ -48,7 +50,12 @@ export function RatingPanel({
   consentGrantedAt?: string | null;
   /** Zweitmeinung: Team-Schnitt, KI und andere Bewertungen ausblenden, bis selbst bewertet wurde */
   blind?: boolean;
+  /** So viele Prüfer braucht die Bewerbung (Einstellung rating.requiredRaters) */
+  requiredRaters?: number;
+  /** Ab so vielen Punkten Unterschied wird ein Kriterium markiert */
+  disagreeAt?: number;
 }) {
+  const split = new Set(disagreements(summary, disagreeAt));
   const aiScores = ai.kind === "scores" ? ai.scores : null;
   // KI bewertet nur die Standard-Kriterien – bei eigenem Bogen ohne KI-Spalte
   const standard = criteria === STANDARD_CRITERIA || criteria.every((c) => !c.key.startsWith("p_"));
@@ -75,6 +82,12 @@ export function RatingPanel({
           <strong className="text-fg">Du wurdest um eine Zweitmeinung gebeten.</strong> Bewerte zuerst selbst – danach siehst du Team-Schnitt, KI und die anderen Bewertungen.
         </p>
       )}
+      {requiredRaters > 1 && (
+        <p className={`text-xs ${summary.raters >= requiredRaters ? "text-[var(--tone-success)]" : "text-muted"}`} data-testid="rating-raters">
+          👥 Prüfer: {Math.min(summary.raters, requiredRaters)} von {requiredRaters}
+          {summary.raters >= requiredRaters ? " ✓" : summary.raters === 0 ? " – noch niemand hat bewertet" : " – Zweitmeinung fehlt noch"}
+        </p>
+      )}
       {!blind && (
       <div className="flex items-baseline justify-between gap-2">
         <p className="text-sm text-muted">
@@ -86,10 +99,17 @@ export function RatingPanel({
         </p>
       </div>
       )}
+      {!blind && summary.overallSd !== null && (
+        <p className={`text-xs ${split.size ? "text-[var(--tone-warn)]" : "text-muted"}`} data-testid="rating-deviation">
+          Abweichung zwischen den Prüfern: ± {formatScore(summary.overallSd)} (Schnitte liegen {formatScore(summary.overallSpread)} auseinander)
+          {split.size > 0 && ` · bei ${split.size} ${split.size === 1 ? "Kriterium" : "Kriterien"} ${disagreeAt}+ Punkte Unterschied – kurz besprechen`}
+        </p>
+      )}
       <ul className="space-y-1">
         {criteria.map((c) => {
           const val = scores[c.key] ?? 0;
-          const team = summary.perCriterion[c.key] ?? { avg: null, count: 0 };
+          const team = summary.perCriterion[c.key] ?? { avg: null, count: 0, spread: null, sd: null };
+          const apart = split.has(c.key);
           return (
             <li key={c.key} className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-2">
               <span className="text-xs text-fg-2 truncate" title={c.hint ? `${c.label} – ${c.hint}` : c.label}>
@@ -119,6 +139,15 @@ export function RatingPanel({
                   </span>
                 )}
                 <span title="Schnitt des Teams">Ø {formatScore(team.avg)}</span>
+                {team.sd !== null && (
+                  <span
+                    className={apart ? "nv-pill nv-tone-warn !py-0 !px-1.5" : "text-faint"}
+                    title={`Standardabweichung ± ${formatScore(team.sd)} · Spanne ${team.spread} Punkte (${team.count} Prüfer)`}
+                    data-testid={apart ? "criterion-split" : undefined}
+                  >
+                    ±{formatScore(team.sd)}
+                  </span>
+                )}
               </span>
               )}
             </li>

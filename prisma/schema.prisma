@@ -86,6 +86,8 @@ enum OutboxType {
   ADD_ROLE
   REMOVE_ROLE
   SET_NICK
+  /// Whitelist-Schnittstelle: Ereignis per HTTP an den Spielserver (WHITELIST_WEBHOOK_URL)
+  WEBHOOK
 }
 
 enum OutboxStatus {
@@ -262,6 +264,10 @@ model Position {
   seats                Int?
   /// Bei Annahme vor den Discord-Namen setzen, z. B. „[Support]“ (leer = Name bleibt)
   nickPrefix           String?
+  /// Weitere Rollen dieser Stelle bei Annahme (gilt für alle Arten, auch Whitelist/Beta)
+  acceptExtraRoleIds   String[]        @default([])
+  /// Rollen, die bei Annahme entfernt werden (z. B. „Einreise“) – beim Zurücknehmen wieder vergeben
+  acceptRemoveRoleIds  String[]        @default([])
   createdAt            DateTime        @default(now())
   updatedAt            DateTime        @updatedAt
 
@@ -419,6 +425,12 @@ model Application {
   quizTotal               Int?
   /// Zusätzliche Gesprächsfragen nur für diese Bewerbung (z. B. aus den KI-Gesprächsfragen)
   interviewExtraQuestions String[]  @default([])
+  /// Warteliste (Whitelist voll): angenommen, aber noch ohne Rollen – seit wann (Reihenfolge = Platz)
+  waitlistedAt            DateTime?
+  /// Von der Warteliste nachgerückt am
+  waitlistPromotedAt      DateTime?
+  /// Geplante Erinnerungs-DM an den Bewerber kurz vor dem Gespräch (Outbox-Job)
+  applicantReminderJobId  String?
 
   confirmationDmStatus  DeliveryStatus?
   /// Automatische Hinweise (kein Score!): [{ code, message }]
@@ -463,6 +475,7 @@ model Application {
   @@index([positionId])
   @@index([userId])
   @@index([submittedAt])
+  @@index([waitlistedAt])
 }
 
 /// Eingereichte Antwort inkl. Snapshot der Frage (Formular-Änderungen verfälschen alte Bewerbungen nicht)

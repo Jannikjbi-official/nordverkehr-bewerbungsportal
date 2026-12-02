@@ -58,6 +58,7 @@ async function Section({ params }: Pick<PageProps<"/team/admin/[bereich]">, "par
       {sec.key === "discord" && <DiscordTools />}
       {sec.key === "discord" && <RoleAuditPanel />}
       {sec.key === "zustellung" && <DeliveryStatus />}
+      {sec.key === "bewerbungen" && <WhitelistStatus />}
       {/* Neu aufbauen, wenn ein Knopf oben eine Einstellung ändert – sonst würde „Speichern“ den alten Wert zurückschreiben */}
       <SettingsForm key={String(props.settings["discord.claimButton"])} section={sec.key} {...props} />
       {sec.key === "daten" && <DataTools />}
@@ -76,7 +77,7 @@ async function DiscordTools() {
       id: j.id,
       type: j.type,
       status: j.status,
-      target: p.type === "CHANNEL_MESSAGE" ? `Kanal ${p.channelId}` : p.type === "DM" ? `DM (${p.purpose ?? "?"})` : "–",
+      target: p.type === "CHANNEL_MESSAGE" ? `Kanal ${p.channelId}` : p.type === "DM" ? `DM (${p.purpose ?? "?"})` : p.type === "WEBHOOK" ? "Whitelist-Webhook" : "–",
       error: j.lastError,
       when: formatDayTime(j.updatedAt),
     };
@@ -89,6 +90,60 @@ async function DiscordTools() {
         <HelpLink id="discord-kanaele" label="Welcher Kanal wofür?" />
       </p>
       <DiscordDiagnostics failed={failed} pending={pending} />
+    </section>
+  );
+}
+
+/** Whitelist: belegte Plätze, Warteliste und Schnittstelle zum Spielserver. */
+async function WhitelistStatus() {
+  const { whitelistUsage } = await import("@/lib/whitelist/waitlist");
+  const { webhookUrl, apiToken } = await import("@/lib/whitelist/webhook");
+  const { publicEnv } = await import("@/lib/env");
+  const s = await getSettings();
+  const usage = await whitelistUsage(db, s["whitelist.limit"]);
+  const waiting = usage.waiting
+    ? await db.application.findMany({
+        where: { status: "ACCEPTED", waitlistedAt: { not: null }, isTest: { not: true }, position: { type: { key: "whitelist" } } },
+        orderBy: [{ waitlistedAt: "asc" }, { id: "asc" }],
+        take: 10,
+        select: { id: true, publicId: true, waitlistedAt: true, user: { select: { globalName: true, username: true } } },
+      })
+    : [];
+  const hook = !!webhookUrl();
+  const token = !!apiToken();
+  return (
+    <section className="nv-card p-5 sm:p-6 space-y-3" data-testid="whitelist-status">
+      <h2 className="font-semibold text-lg flex items-center justify-between gap-2">
+        Whitelist <HelpLink id="warteliste" label="Wie funktioniert die Warteliste?" />
+      </h2>
+      <p className="text-sm">
+        <strong className="tabular-nums">{usage.occupied}</strong>
+        {usage.limit > 0 ? <> von <strong className="tabular-nums">{usage.limit}</strong> Plätzen belegt</> : " Spieler auf der Whitelist (keine Grenze)"}
+        {" · "}
+        <strong className="tabular-nums">{usage.waiting}</strong> auf der Warteliste
+      </p>
+      {waiting.length > 0 && (
+        <ol className="text-sm space-y-1 list-decimal pl-5">
+          {waiting.map((w) => (
+            <li key={w.id}>
+              <Link href={`/team/bewerbungen/${w.id}`} className="nv-link">
+                {w.publicId}
+              </Link>{" "}
+              · {w.user.globalName || w.user.username} <span className="text-muted">· seit {formatDayTime(w.waitlistedAt!)}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+      <div className="rounded-xl border border-line p-3 text-xs text-muted space-y-1">
+        <p className="font-medium text-fg">Schnittstelle zum Spielserver</p>
+        <p>
+          Webhook: {hook ? "✓ eingerichtet" : "aus"} · Export: {token ? <span className="font-mono">{publicEnv.appUrl}/api/whitelist</span> : "aus"}
+        </p>
+        <p>
+          Einrichten über die Umgebungsvariablen <span className="font-mono">WHITELIST_WEBHOOK_URL</span> (Ereignis bei Aufnahme/Entfernung) und{" "}
+          <span className="font-mono">WHITELIST_API_TOKEN</span> (Signatur des Webhooks und Schlüssel für den Export). Der Spielserver selbst wird nicht verändert.
+        </p>
+      </div>
     </section>
   );
 }

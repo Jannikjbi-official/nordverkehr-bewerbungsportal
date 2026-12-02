@@ -55,7 +55,8 @@ import { requireTeam, getAccess } from "@/lib/auth/session";
 import { db } from "@/lib/db";
 import { getBotProfile } from "@/lib/discord/bot-profile";
 import { getSettings } from "@/lib/settings";
-import { acceptRuleText, getTemplateVarsFor, interviewBlockText } from "@/lib/team/service";
+import { acceptRuleText, getTemplateVarsFor, interviewBlockText, ratersBlockText } from "@/lib/team/service";
+import { waitlistPosition } from "@/lib/whitelist/waitlist";
 import { FOLLOW_UP_DAYS, STATUS_LABEL, SUGGESTED_CATEGORIES, allowedTeamTargets, canFollowUp } from "@/lib/applications/status";
 import { formatAnswerForDisplay, type AnswerValue } from "@/lib/applications/form";
 import { nameFlag, type ApplicationFlag } from "@/lib/applications/flags";
@@ -165,7 +166,15 @@ async function Detail({ params, searchParams }: PageProps<"/team/bewerbungen/[id
   // Phase 2 (Gespräch) erst ab X Sternen Team-Schnitt
   const interviewBlock = kindOf(app.position.type.key).interview && ["SUBMITTED", "IN_REVIEW"].includes(app.status) ? interviewBlockText(ratingSummary.overall, settings["interview.minStars"], formatScore) : null;
   const kind = kindOf(app.position.type.key);
-  const statusTargets = allowedTeamTargets(app.status, { interview: kind.interview }).filter((s) => !(s === "INTERVIEW" && interviewBlock));
+  // Zwei Prüfer: Gespräch und Annahme erst, wenn genug Teammitglieder bewertet haben
+  const openForRating = ["SUBMITTED", "IN_REVIEW", "INTERVIEW"].includes(app.status);
+  const ratersInterviewBlock = kind.interview && ["SUBMITTED", "IN_REVIEW"].includes(app.status) ? ratersBlockText(ratingSummary.raters, settings["rating.requiredRaters"], "INTERVIEW") : null;
+  const ratersAcceptBlock = openForRating ? ratersBlockText(ratingSummary.raters, settings["rating.requiredRaters"], "ACCEPTED") : null;
+  const statusTargets = allowedTeamTargets(app.status, { interview: kind.interview }).filter(
+    (s) => !(s === "INTERVIEW" && (interviewBlock || ratersInterviewBlock)) && !(s === "ACCEPTED" && ratersAcceptBlock),
+  );
+  // Warteliste (Whitelist voll)
+  const waitPlace = await waitlistPosition(db, app);
   // Noch keine KI-Punkte? Dann jetzt im Hintergrund nachholen (einmal, gesperrt gegen Doppelaufrufe)
   const wantsAutoScore = aiEnabled && settings["ai.autoScoreEnabled"] && app.status !== "WITHDRAWN" && !readAiRating(app.aiRating) && aiScoreAllowed(app);
   // Budget aufgebraucht o. Ä.? Dann nicht „bewertet gerade …“ anzeigen, sondern den Grund
@@ -613,6 +622,20 @@ async function Detail({ params, searchParams }: PageProps<"/team/bewerbungen/[id
           <div className="nv-card p-5 space-y-5">
             <StatusControl applicationId={app.id} current={app.status} targets={statusTargets} kind={kind.key} />
             {interviewBlock && <p className="text-xs text-[var(--tone-warn)]">⭐ {interviewBlock}</p>}
+            {(ratersInterviewBlock || ratersAcceptBlock) && (
+              <p className="text-xs text-[var(--tone-warn)]" data-testid="raters-block">
+                👥 {ratersInterviewBlock ?? ratersAcceptBlock}
+              </p>
+            )}
+            {waitPlace && (
+              <p className="rounded-xl border border-line bg-surface-2/40 p-3 text-xs" data-testid="waitlist-badge">
+                ⏳ <strong>Warteliste Platz {waitPlace}</strong> – die Whitelist ist voll. Rollen gibt es automatisch, sobald ein Platz frei wird
+                {app.waitlistedAt ? ` (wartet seit ${formatDayTime(app.waitlistedAt)})` : ""}.
+              </p>
+            )}
+            {app.status === "ACCEPTED" && !app.waitlistedAt && app.waitlistPromotedAt && (
+              <p className="text-xs text-muted">⏫ Von der Warteliste nachgerückt am {formatDayTime(app.waitlistPromotedAt)}.</p>
+            )}
             {acceptRuleText(app.position) && app.status !== "ACCEPTED" && (
               <p className="text-xs text-muted">
                 👀 Vier-Augen-Prinzip: {acceptRuleText(app.position)} Bisher {app.votes.filter((v) => v.value === "PRO").length} Pro-Stimme(n).
@@ -726,6 +749,8 @@ async function Detail({ params, searchParams }: PageProps<"/team/bewerbungen/[id
               isAdmin={access.isAdmin}
               consentGrantedAt={app.aiConsentAnswer === "granted" ? (app.aiConsentAnsweredAt?.toISOString() ?? null) : null}
               blind={blindRating}
+              requiredRaters={settings["rating.requiredRaters"]}
+              disagreeAt={settings["rating.disagreeAt"]}
               raters={app.ratings
                 .filter((r) => r.userId !== me.id || Object.keys(cleanScores(r.scores, criteria)).length)
                 .map((r) => ({ name: r.user.globalName || r.user.username, avg: summarizeRatings([r], withLegacy(criteria)).overall }))}

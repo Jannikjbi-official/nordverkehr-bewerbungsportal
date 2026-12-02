@@ -8,6 +8,7 @@ import { Container, EmptyState, IconTile, PageHero, StatusBadge, formatDay, form
 import { requireUser } from "@/lib/auth/session";
 import { db } from "@/lib/db";
 import { statusHintFor } from "@/lib/applications/status";
+import { waitlistPosition } from "@/lib/whitelist/waitlist";
 import { kindOf } from "@/lib/kinds";
 import { DiscardDraftButton } from "@/components/dashboard/DiscardDraftButton";
 
@@ -45,6 +46,8 @@ async function ApplicationList() {
     },
     orderBy: [{ updatedAt: "desc" }],
   });
+  // Warteliste (Whitelist voll): Platz anzeigen
+  const places = new Map(await Promise.all(apps.filter((a) => a.waitlistedAt).map(async (a) => [a.id, await waitlistPosition(db, a)] as const)));
 
   if (!apps.length) {
     return (
@@ -88,7 +91,7 @@ async function ApplicationList() {
                     ? `Entwurf · zuletzt gespeichert ${formatRelative(a.updatedAt)}`
                     : `${a.publicId} · eingereicht am ${formatDay(a.submittedAt)}`}
                 </p>
-                <p className="mt-2 text-sm text-fg-2">{statusHintFor(a.status, kindOf(a.position.type.key))}</p>
+                <p className="mt-2 text-sm text-fg-2">{statusHintFor(a.status, kindOf(a.position.type.key), places.get(a.id))}</p>
                 {dmIssue && (
                   <p className="mt-2 flex items-center gap-1.5 text-xs text-[var(--tone-danger)]">
                     <WarningCircle size={14} aria-hidden /> Wir konnten dir keine Discord-DM schicken.

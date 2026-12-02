@@ -38,6 +38,11 @@ export async function saveSettingsAction(patch: Record<string, unknown>): Promis
   const data = Object.fromEntries(Object.entries(parsed.data).filter(([k]) => k in patch && !(CHANNEL_KEYS as string[]).includes(k))) as Partial<Settings>;
   await saveSettings(data, user.id);
   await audit("settings.update", { actorId: user.id, meta: { keys: Object.keys(data) } });
+  // Whitelist-Grenze geändert → freie Plätze sofort mit der Warteliste füllen
+  if ("whitelist.limit" in data) {
+    const { promoteFromWaitlist } = await import("@/lib/whitelist/waitlist");
+    await promoteFromWaitlist(db).catch((e) => console.error("[waitlist]", e));
+  }
   refresh();
   return { ok: true };
 }
@@ -69,6 +74,9 @@ const positionSchema = z.object({
   teamRoleIds: z.array(z.string().regex(/^\d{15,25}$/, "Ungültige Rollen-ID")).max(10).optional(),
   ratingCriteria: z.array(z.string().trim().min(1).max(200)).max(10, "Höchstens 10 Kriterien.").optional(),
   seats: z.number().int().min(0).max(1000).nullable().optional(),
+  /** Weitere Rollen bei Annahme / bei Annahme entfernen (Rollen-IDs) */
+  acceptExtraRoleIds: z.array(z.string().regex(/^\d{15,25}$/, "Rollen-ID besteht nur aus Ziffern.")).max(10).optional(),
+  acceptRemoveRoleIds: z.array(z.string().regex(/^\d{15,25}$/, "Rollen-ID besteht nur aus Ziffern.")).max(10).optional(),
   nickPrefix: z.string().trim().max(12, "Präfix höchstens 12 Zeichen.").nullable().optional(),
 });
 
@@ -85,7 +93,7 @@ export async function savePositionAction(input: z.input<typeof positionSchema>):
   const p = positionSchema.safeParse(input);
   if (!p.success) return { ok: false, error: p.error.issues[0].message };
   const { id: pid, ...rest } = p.data;
-  const data = { ...rest, opensAt: rest.opensAt ?? null, closesAt: rest.closesAt ?? null, maxApplications: rest.maxApplications ?? null, quizMinScore: rest.quizMinScore ?? null, quizDrawCount: rest.quizDrawCount ?? null, interviewQuestions: rest.interviewQuestions ?? [], reviewChecklist: rest.reviewChecklist ?? [], minProVotes: rest.minProVotes ?? null, requireAdminApproval: rest.requireAdminApproval ?? false, teamRoleIds: rest.teamRoleIds ?? [], ratingCriteria: rest.ratingCriteria ?? [], seats: rest.seats ?? null, nickPrefix: rest.nickPrefix || null };
+  const data = { ...rest, opensAt: rest.opensAt ?? null, closesAt: rest.closesAt ?? null, maxApplications: rest.maxApplications ?? null, quizMinScore: rest.quizMinScore ?? null, quizDrawCount: rest.quizDrawCount ?? null, interviewQuestions: rest.interviewQuestions ?? [], reviewChecklist: rest.reviewChecklist ?? [], minProVotes: rest.minProVotes ?? null, requireAdminApproval: rest.requireAdminApproval ?? false, teamRoleIds: rest.teamRoleIds ?? [], ratingCriteria: rest.ratingCriteria ?? [], seats: rest.seats ?? null, nickPrefix: rest.nickPrefix || null, acceptExtraRoleIds: rest.acceptExtraRoleIds ?? [], acceptRemoveRoleIds: rest.acceptRemoveRoleIds ?? [] };
   if (data.opensAt && data.closesAt && data.opensAt >= data.closesAt) return { ok: false, error: "Das Enddatum muss nach dem Startdatum liegen." };
   if (data.status === "OPEN" && data.closesAt && data.closesAt <= new Date()) {
     return { ok: false, error: "Das Enddatum liegt in der Vergangenheit – die Stelle würde sofort wieder geschlossen. Datum leeren oder anpassen." };

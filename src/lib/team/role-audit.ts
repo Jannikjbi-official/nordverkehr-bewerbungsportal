@@ -53,7 +53,8 @@ export async function loadRoleAudit() {
   for (const p of positions) if (p.acceptRoleId) roleNames.set(p.acceptRoleId, roleNames.has(p.acceptRoleId) ? `${roleNames.get(p.acceptRoleId)}, ${p.title}` : p.title);
   if (!roleNames.size) return { error: "Keine Stelle hat eine Discord-Rolle für die Annahme." as const };
   const accepted = await db.application.findMany({
-    where: { status: "ACCEPTED", isTest: { not: true }, position: { acceptRoleId: { not: null } } },
+    // Warteliste: noch ohne Rollen – kein Fehlen
+    where: { status: "ACCEPTED", isTest: { not: true }, waitlistedAt: null, position: { acceptRoleId: { not: null } } },
     select: { id: true, user: { select: { discordId: true, globalName: true, username: true } }, position: { select: { title: true, acceptRoleId: true } } },
     take: 2000,
   });

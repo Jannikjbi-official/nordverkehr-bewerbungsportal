@@ -169,6 +169,31 @@ export function SettingsForm({ section, settings, env, channels, spend, spendMic
       </Card>
       )}
 
+      {show("bewerbungen") && (
+      <Card title="Bewertungsbogen" desc="Punkte 1–5 pro Kriterium (Kriterien pro Stelle unter „Positionen & Fragen“). Das Team sieht Durchschnitt und Abweichung zwischen den Prüfern.">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2" data-testid="rating-settings">
+          {num(
+            "rating.requiredRaters",
+            "Prüfer pro Bewerbung",
+            "So viele Teammitglieder müssen den Bogen ausgefüllt haben, bevor es ins Gespräch oder zur Annahme geht (Absagen geht immer). 0 oder 1 = keine Hürde.",
+          )}
+          {num("rating.disagreeAt", "Abweichung markieren ab … Punkten", "Liegen zwei Prüfer bei einem Kriterium so weit auseinander, wird es farbig markiert – Anlass zum Besprechen.")}
+        </div>
+      </Card>
+      )}
+
+      {show("bewerbungen") && (
+      <Card title="Whitelist & Warteliste" desc="Gilt für Whitelist-Bewerbungen. Angenommene bekommen automatisch die Rollen der Stelle (Admin → Discord: „Rolle bei Annahme vergeben“).">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2" data-testid="whitelist-settings">
+          {num(
+            "whitelist.limit",
+            "Whitelist-Grenze (Plätze)",
+            "Höchstens so viele angenommene Whitelist-Spieler gleichzeitig. Ist sie erreicht, kommen weitere Annahmen auf die Warteliste und sehen ihren Platz im Portal. Wird ein Platz frei oder die Grenze erhöht, rücken sie automatisch nach (mit Rollen und Nachricht). 0 = unbegrenzt.",
+          )}
+        </div>
+      </Card>
+      )}
+
       {show("discord") && (
       <Card title="Discord" desc="Kanäle und Funktionen des Bots. Die Kanal-IDs trägst du in Vercel ein (Settings → Environment Variables) – danach unter Deployments „Redeploy“, erst dann gelten sie. Nicht gesetzt = diese Posts sind aus.">
         <div className="space-y-3">
@@ -428,7 +453,8 @@ export function SettingsForm({ section, settings, env, channels, spend, spendMic
           <div className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2">
             {channelField("interview.voiceChannelId", "Sprachkanal fürs Gespräch")}
             {channelField("interview.waitingRoomChannelId", "Warteraum-Sprachkanal")}
-            {num("interview.teamReminderMinutes", "Erinnerung an den Betreuer (Minuten vorher)", "DM an den Betreuer vor dem Gespräch. 0 = aus. Pünktlich nur mit laufendem Worker, sonst mit den Tagesaufgaben.")}
+            {num("interview.teamReminderMinutes", "Erinnerung an das Team (Minuten vorher)", "DM an den Betreuer vor dem Gespräch – ohne Betreuer an die Person, die den gebuchten Termin angelegt hat. 0 = aus. Pünktlich nur mit laufendem Worker, sonst mit den Tagesaufgaben.")}
+            {num("interview.applicantReminderMinutes", "Erinnerung an den Bewerber (Minuten vorher)", "Zusätzlich zur Erinnerung am Morgen: kurze DM mit „Ich kann nicht“-Knopf kurz vor dem Gespräch. 0 = aus.")}
           </div>
           <p className="nv-help">
             Sprachkanal fürs Gespräch: das Server-Event hängt daran, und mit laufendem Worker sieht das Team, wann der Bewerber im Kanal war (sonst nach 10 Minuten

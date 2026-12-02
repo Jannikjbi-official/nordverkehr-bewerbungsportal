@@ -9,6 +9,7 @@
 import type { RESTPostAPIChannelMessageJSONBody } from "discord-api-types/v10";
 import { classifyDiscordError, type DiscordApi } from "@/lib/discord/client";
 import { isTestDiscordId } from "@/lib/discord/test-ids";
+import { deliverWebhook, type WhitelistEvent } from "@/lib/whitelist/webhook";
 
 /** "notify" = Rundmail (z. B. neue Stelle) – Fehler werden nicht einzeln geloggt */
 export type DmPurpose = "confirmation" | "team_message" | "status" | "reminder" | "notify" | "autoreply" | "digest" | "draft_reminder" | "team_reminder";
@@ -38,7 +39,9 @@ export type OutboxPayload =
   | { type: "ADD_ROLE"; guildId: string; discordUserId: string; roleId: string; reason?: string }
   | { type: "REMOVE_ROLE"; guildId: string; discordUserId: string; roleId: string; reason?: string }
   /** Präfix vor den Server-Namen setzen bzw. wieder entfernen (aktueller Name wird beim Ausführen gelesen) */
-  | { type: "SET_NICK"; guildId: string; discordUserId: string; prefix: string; mode: "add" | "remove"; fallbackName: string; reason?: string };
+  | { type: "SET_NICK"; guildId: string; discordUserId: string; prefix: string; mode: "add" | "remove"; fallbackName: string; reason?: string }
+  /** Whitelist-Ereignis an den Spielserver (lib/whitelist/webhook.ts) */
+  | { type: "WEBHOOK"; event: WhitelistEvent };
 
 /** Discord erlaubt höchstens 32 Zeichen im Server-Namen. */
 export function nickWithPrefix(current: string, prefix: string, mode: "add" | "remove"): string | null | undefined {
@@ -138,6 +141,13 @@ export async function executeJob(
           throw err;
         }
         return { kind: "done", result: { nick: next ?? "" } };
+      }
+      case "WEBHOOK": {
+        if (isTestDiscordId(payload.event.discordId)) return { kind: "done", result: { skipped: "test" } };
+        const r = await deliverWebhook(payload.event);
+        if (r.ok) return { kind: "done", result: { status: String(r.status) } };
+        if (r.retryable && job.attempts + 1 < job.maxAttempts) return { kind: "retry", error: r.error, runAt: new Date(now().getTime() + backoffMs(job.attempts)) };
+        return { kind: "failed", error: r.error, dmClosed: false };
       }
       default:
         return { kind: "failed", error: "Unbekannter Job-Typ", dmClosed: false };

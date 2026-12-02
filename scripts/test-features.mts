@@ -26,6 +26,8 @@ try {
   const a1 = await mk("Anna", "100000000000000021");
   const a2 = await mk("Ben", "100000000000000022", { notifyNewPositions: true });
   const team = await mk("Jonas", "100000000000000023", { isTeam: true });
+  // Ältere Prüfungen hier testen andere Hürden – die Zwei-Prüfer-Hürde hat einen eigenen Block unten
+  await (await import("../src/lib/settings")).saveSettings({ "rating.requiredRaters": 0 }, team.id);
   const app1 = await db.application.create({ data: { userId: a1.id, positionId: pos.id, status: "INTERVIEW", publicId: "NV-F-1", submittedAt: new Date() } });
   const app2 = await db.application.create({ data: { userId: a2.id, positionId: pos.id, status: "INTERVIEW", publicId: "NV-F-2", submittedAt: new Date() } });
 
@@ -402,8 +404,21 @@ try {
     await syncInterview(ia.id);
     const i2 = await db.application.findUnique({ where: { id: ia.id } });
     check(!(await db.outboxJob.findUnique({ where: { id: job1!.id } })) && i2!.teamReminderJobId !== job1!.id, "Termin verschoben: alte Erinnerung weg, neue geplant");
+    // Bewerber: kurze Erinnerung 60 min vorher, mit „Ich kann nicht“
+    const aJob = i2!.applicantReminderJobId ? await db.outboxJob.findUnique({ where: { id: i2!.applicantReminderJobId } }) : null;
+    const aPayload = JSON.stringify(aJob?.payload ?? {});
+    check(!!aJob && Math.abs(aJob.runAt.getTime() - (i2!.interviewAt!.getTime() - 60 * 60_000)) < 1000 && aPayload.includes("100000000000000080") && aPayload.includes("Ich kann nicht"), "Termin: Erinnerung an den Bewerber 60 min vorher geplant");
     await changeStatus({ applicationId: ia.id, to: "REJECTED", actorId: team.id });
-    check(!(await db.application.findUnique({ where: { id: ia.id } }))!.teamReminderJobId, "Absage: Erinnerung gelöscht");
+    const i3 = await db.application.findUnique({ where: { id: ia.id } });
+    check(!i3!.teamReminderJobId && !i3!.applicantReminderJobId && !(await db.outboxJob.findUnique({ where: { id: aJob!.id } })), "Absage: Erinnerungen gelöscht");
+    // Ohne Betreuer: Erinnerung an die Person, die den gebuchten Termin angelegt hat
+    const slotHost = await db.interviewSlot.create({ data: { startsAt: new Date(Date.now() + 5 * D), createdById: free.id } });
+    const ib = await mkApp("Ivo", "100000000000000082", { status: "INTERVIEW", interviewAt: slotHost.startsAt });
+    await db.interviewSlot.update({ where: { id: slotHost.id }, data: { applicationId: ib.id, bookedAt: new Date() } });
+    await syncInterview(ib.id);
+    const ibNow = await db.application.findUniqueOrThrow({ where: { id: ib.id } });
+    const hostJob = ibNow.teamReminderJobId ? await db.outboxJob.findUnique({ where: { id: ibNow.teamReminderJobId } }) : null;
+    check(!!hostJob && JSON.stringify(hostJob.payload).includes(free.discordId), "Ohne Betreuer: Erinnerung an den, der den Termin angelegt hat");
 
     // #9 Bann erkannt (Discord-Antwort simuliert)
     const { setDiscordApiForTests } = await import("../src/lib/discord/client");
@@ -705,6 +720,97 @@ try {
     const wa = await db.application.create({ data: { userId: wu.id, positionId: wl.id, status: "SUBMITTED", publicId: "NV-W-1", submittedAt: new Date() } });
     await changeStatus({ applicationId: wa.id, to: "INTERVIEW", actorId: team.id });
     check((await db.application.findUniqueOrThrow({ where: { id: wa.id } })).status === "INTERVIEW", "Whitelist: mit Gespräch");
+
+    // ── Whitelist-Automatik: Rollen pro Stelle, Webhook, Grenze & Warteliste
+    process.env.WHITELIST_WEBHOOK_URL = "https://game.invalid/hook";
+    const { waitlistPosition, promoteFromWaitlist, whitelistUsage } = await import("../src/lib/whitelist/waitlist");
+    await db.position.update({ where: { id: wl.id }, data: { acceptRoleId: "310000000000000001", acceptExtraRoleIds: ["310000000000000002"], acceptRemoveRoleIds: ["310000000000000009"] } });
+    await saveSettings({ "whitelist.limit": 1 }, team.id);
+    const newJobs = async (since: Set<string>) => (await db.outboxJob.findMany({ orderBy: { createdAt: "asc" } })).filter((j) => !since.has(j.id));
+    const snap = async () => new Set((await db.outboxJob.findMany({ select: { id: true } })).map((j) => j.id));
+    const roleOps = (jobs: { type: string; payload: unknown }[]) => jobs.filter((j) => j.type === "ADD_ROLE" || j.type === "REMOVE_ROLE").map((j) => `${j.type}:${(j.payload as { roleId: string }).roleId}`).sort();
+
+    let s0 = await snap();
+    await changeStatus({ applicationId: wa.id, to: "ACCEPTED", actorId: team.id });
+    let js = await newJobs(s0);
+    check(roleOps(js).join() === "ADD_ROLE:310000000000000001,ADD_ROLE:310000000000000002,REMOVE_ROLE:310000000000000009", "Whitelist-Annahme: Rolle + weitere Rolle vergeben, „Einreise“ entfernt");
+    check(js.some((j) => j.type === "WEBHOOK" && (j.payload as { event: { event: string; discordId: string } }).event.event === "whitelist.added" && (j.payload as { event: { discordId: string } }).event.discordId === wu.discordId), "Whitelist-Annahme: Webhook „whitelist.added“ geplant");
+    check(!(await db.application.findUniqueOrThrow({ where: { id: wa.id } })).waitlistedAt, "Erste Annahme: Platz frei, keine Warteliste");
+
+    const wlApp = async (name: string, id: string, pub: string) => {
+      const u = await mk(name, id);
+      return db.application.create({ data: { userId: u.id, positionId: wl.id, status: "INTERVIEW", publicId: pub, submittedAt: new Date() } });
+    };
+    const wb = await wlApp("Wiebke", "100000000000000403", "NV-W-2");
+    const wc = await wlApp("Wotan", "100000000000000404", "NV-W-3");
+    s0 = await snap();
+    await changeStatus({ applicationId: wb.id, to: "ACCEPTED", actorId: team.id });
+    await changeStatus({ applicationId: wc.id, to: "ACCEPTED", actorId: team.id });
+    js = await newJobs(s0);
+    const wbNow = await db.application.findUniqueOrThrow({ where: { id: wb.id } });
+    const wcNow = await db.application.findUniqueOrThrow({ where: { id: wc.id } });
+    check(wbNow.status === "ACCEPTED" && !!wbNow.waitlistedAt && !!wcNow.waitlistedAt, "Grenze erreicht: weitere Annahmen kommen auf die Warteliste");
+    check(roleOps(js).length === 0 && !js.some((j) => j.type === "WEBHOOK"), "Warteliste: noch keine Rollen, kein Webhook");
+    check((await waitlistPosition(db, wbNow)) === 1 && (await waitlistPosition(db, wcNow)) === 2, "Warteliste: Plätze 1 und 2 in Reihenfolge");
+    check((await db.message.count({ where: { applicationId: wc.id, direction: "SYSTEM", body: { contains: "Platz 2" } } })) === 1, "Bewerber bekommt Nachricht mit seinem Platz");
+    const usage = await whitelistUsage(db, 1);
+    check(usage.occupied === 1 && usage.waiting === 2 && usage.free === 0, "Belegung: 1 von 1, 2 warten");
+
+    // Annahme zurückgenommen → Rollen zurück, Webhook „removed“, Erster der Warteliste rückt nach
+    s0 = await snap();
+    await changeStatus({ applicationId: wa.id, to: "IN_REVIEW", actorId: team.id });
+    js = await newJobs(s0);
+    const waOps = roleOps(js.filter((j) => j.applicationId === wa.id));
+    check(waOps.join() === "ADD_ROLE:310000000000000009,REMOVE_ROLE:310000000000000001,REMOVE_ROLE:310000000000000002", "Zurückgenommen: Rollen weg, „Einreise“ wieder da");
+    check(js.some((j) => j.type === "WEBHOOK" && j.applicationId === wa.id && (j.payload as { event: { event: string } }).event.event === "whitelist.removed"), "Zurückgenommen: Webhook „whitelist.removed“");
+    const wbAfter = await db.application.findUniqueOrThrow({ where: { id: wb.id } });
+    check(!wbAfter.waitlistedAt && !!wbAfter.waitlistPromotedAt, "Platz frei → Erster der Warteliste rückt nach");
+    check(roleOps(js.filter((j) => j.applicationId === wb.id)).join() === "ADD_ROLE:310000000000000001,ADD_ROLE:310000000000000002,REMOVE_ROLE:310000000000000009", "Nachgerückt: bekommt jetzt die Rollen");
+    check(js.some((j) => j.type === "WEBHOOK" && j.applicationId === wb.id) && (await db.message.count({ where: { applicationId: wb.id, body: { contains: "nachgerückt" } } })) === 1, "Nachgerückt: Webhook und Nachricht");
+    check((await waitlistPosition(db, await db.application.findUniqueOrThrow({ where: { id: wc.id } }))) === 1, "Warteliste rückt auf: Platz 2 → 1");
+
+    // Wartende Annahme zurücknehmen: keine Rollen zu entfernen, kein Webhook
+    const wd = await wlApp("Wanda", "100000000000000405", "NV-W-4");
+    await changeStatus({ applicationId: wd.id, to: "ACCEPTED", actorId: team.id });
+    s0 = await snap();
+    await changeStatus({ applicationId: wd.id, to: "INTERVIEW", actorId: team.id });
+    js = await newJobs(s0);
+    check(roleOps(js).length === 0 && !js.some((j) => j.type === "WEBHOOK") && !(await db.application.findUniqueOrThrow({ where: { id: wd.id } })).waitlistedAt, "Wartende zurückgenommen: nichts zu entfernen, raus aus der Warteliste");
+    check(!!(await db.application.findUniqueOrThrow({ where: { id: wc.id } })).waitlistedAt, "… und niemand rückt dafür nach");
+
+    // Grenze erhöhen → alle Wartenden rücken nach
+    await saveSettings({ "whitelist.limit": 5 }, team.id);
+    check((await promoteFromWaitlist(db)) === 1 && !(await db.application.findUniqueOrThrow({ where: { id: wc.id } })).waitlistedAt, "Grenze erhöht: Wartende rücken nach");
+    check((await promoteFromWaitlist(db)) === 0, "Nachrücken doppelt aufgerufen: nichts doppelt");
+    // Testbewerbungen zählen nicht und warten nie
+    await saveSettings({ "whitelist.limit": 1 }, team.id);
+    const tu = await mk("Testi", "000000000000000777", { isTest: true });
+    const ta = await db.application.create({ data: { userId: tu.id, positionId: wl.id, status: "INTERVIEW", publicId: "NV-W-T", submittedAt: new Date(), isTest: true } });
+    await changeStatus({ applicationId: ta.id, to: "ACCEPTED", actorId: team.id });
+    check(!(await db.application.findUniqueOrThrow({ where: { id: ta.id } })).waitlistedAt, "Testbewerbung kommt nie auf die Warteliste");
+    await saveSettings({ "whitelist.limit": 0 }, team.id);
+    delete process.env.WHITELIST_WEBHOOK_URL;
+
+    // ── Zwei Prüfer pro Bewerbung
+    await saveSettings({ "rating.requiredRaters": 2 }, team.id);
+    const t2 = await mk("Tina", "100000000000000406", { isTeam: true });
+    const pr = await wlApp("Paul", "100000000000000407", "NV-W-5");
+    await db.application.update({ where: { id: pr.id }, data: { status: "IN_REVIEW" } });
+    await db.rating.create({ data: { applicationId: pr.id, userId: team.id, scores: { kommunikation: 4 } } });
+    let gate = "";
+    try { await changeStatus({ applicationId: pr.id, to: "INTERVIEW", actorId: team.id }); } catch (e) { gate = (e as Error).message; }
+    check(gate.includes("erst nach 2 Prüfern"), "Ein Prüfer: noch kein Gespräch");
+    gate = "";
+    try { await changeStatus({ applicationId: pr.id, to: "ACCEPTED", actorId: team.id }); } catch (e) { gate = (e as Error).message; }
+    check(gate.includes("Annahme erst nach 2 Prüfern"), "Ein Prüfer: noch keine Annahme");
+    await db.rating.create({ data: { applicationId: pr.id, userId: t2.id, scores: { kommunikation: 2 } } });
+    await changeStatus({ applicationId: pr.id, to: "INTERVIEW", actorId: team.id });
+    check((await db.application.findUniqueOrThrow({ where: { id: pr.id } })).status === "INTERVIEW", "Zwei Prüfer: Gespräch möglich");
+    const pr2 = await wlApp("Petra", "100000000000000408", "NV-W-6");
+    await db.application.update({ where: { id: pr2.id }, data: { status: "IN_REVIEW" } });
+    await changeStatus({ applicationId: pr2.id, to: "REJECTED", actorId: team.id });
+    check((await db.application.findUniqueOrThrow({ where: { id: pr2.id } })).status === "REJECTED", "Absagen geht auch ohne zwei Prüfer");
+    await saveSettings({ "rating.requiredRaters": 0 }, team.id);
     await saveSettings({ "discord.autoRoleOnAccept": false, "discord.acceptExtraRoleIds": "", "discord.welcomeChannelId": "" }, team.id);
   }
 

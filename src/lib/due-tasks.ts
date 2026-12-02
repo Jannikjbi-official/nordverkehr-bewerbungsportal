@@ -74,6 +74,7 @@ export async function runDailyTasks(opts: { now?: Date; budgetMs?: number } = {}
   await step("Changelog posten", async () => (await import("@/lib/discord/changelog-post")).postNewChangelogEntries(db, now));
   await step("Stellen-Zeitplan", async () => (await import("@/lib/positions/schedule")).applyPositionSchedule(db, now));
   await step("Gesprächs-Erinnerungen", async () => (await import("@/lib/team/slots")).sendInterviewReminders(db, now));
+  await step("Whitelist-Warteliste", async () => (await import("@/lib/whitelist/waitlist")).promoteFromWaitlist(db, { now }));
   const { postDailySummary, sendPersonalDigests } = await import("@/lib/team/daily-summary");
   let summary: Awaited<ReturnType<typeof postDailySummary>>["summary"] | undefined;
   await step("Team-Übersicht", async () => {

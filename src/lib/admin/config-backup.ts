@@ -63,6 +63,8 @@ export const backupSchema = z.object({
       nickPrefix: z.string().max(12).nullable().optional(),
       quizDrawCount: z.number().int().nullable().optional(),
       reviewChecklist: z.array(str(120)).max(15).optional(),
+      acceptExtraRoleIds: z.array(z.string().regex(/^\d{15,25}$/)).max(10).optional(),
+      acceptRemoveRoleIds: z.array(z.string().regex(/^\d{15,25}$/)).max(10).optional(),
     }),
   ).max(50),
   sections: z.array(
@@ -127,6 +129,8 @@ export async function exportConfig(db: PrismaClient): Promise<Backup> {
       nickPrefix: p.nickPrefix ?? null,
       quizDrawCount: p.quizDrawCount ?? null,
       reviewChecklist: p.reviewChecklist ?? [],
+      acceptExtraRoleIds: p.acceptExtraRoleIds ?? [],
+      acceptRemoveRoleIds: p.acceptRemoveRoleIds ?? [],
     })),
     sections: sections.map((s) => ({
       key: s.key,

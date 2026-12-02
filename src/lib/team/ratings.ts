@@ -76,38 +76,68 @@ export function cleanScores(input: unknown, criteria: readonly Criterion[] = STA
   return out;
 }
 
+export interface CriterionStats {
+  avg: number | null;
+  count: number;
+  /** Abstand zwischen höchster und niedrigster Wertung (ab 2 Prüfern, sonst null) */
+  spread: number | null;
+  /** Standardabweichung (ab 2 Prüfern, sonst null) */
+  sd: number | null;
+}
+
 export interface RatingSummary {
   /** Anzahl Teammitglieder mit mindestens einem Punkt */
   raters: number;
-  perCriterion: Record<string, { avg: number | null; count: number }>;
+  perCriterion: Record<string, CriterionStats>;
   /** Durchschnitt über alle vergebenen Punkte */
   overall: number | null;
+  /** Abweichung zwischen den Prüfern: Abstand und Standardabweichung ihrer Durchschnitte (ab 2 Prüfern) */
+  overallSpread: number | null;
+  overallSd: number | null;
 }
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
+/** Standardabweichung (Grundgesamtheit) – null unter 2 Werten. */
+export function stdDev(values: number[]): number | null {
+  if (values.length < 2) return null;
+  const mean = values.reduce((a, b) => a + b, 0) / values.length;
+  return round1(Math.sqrt(values.reduce((a, v) => a + (v - mean) ** 2, 0) / values.length));
+}
+
+const spreadOf = (values: number[]) => (values.length < 2 ? null : round1(Math.max(...values) - Math.min(...values)));
+
 export function summarizeRatings(ratings: { scores: unknown }[], criteria: readonly Criterion[] = STANDARD_CRITERIA): RatingSummary {
-  const perCriterion: RatingSummary["perCriterion"] = Object.fromEntries(criteria.map((c) => [c.key, { avg: null, count: 0 }]));
-  const sums: Record<string, number> = {};
+  const values: Record<string, number[]> = Object.fromEntries(criteria.map((c) => [c.key, []]));
+  const raterAvgs: number[] = [];
   let total = 0;
   let n = 0;
-  let raters = 0;
   for (const r of ratings) {
     const sc = cleanScores(r.scores, criteria);
     const entries = Object.entries(sc);
-    if (entries.length) raters++;
+    if (!entries.length) continue;
+    let sum = 0;
     for (const [k, v] of entries) {
-      sums[k] = (sums[k] ?? 0) + v!;
-      perCriterion[k].count++;
+      values[k].push(v!);
+      sum += v!;
       total += v!;
       n++;
     }
+    raterAvgs.push(sum / entries.length);
   }
+  const perCriterion: RatingSummary["perCriterion"] = {};
   for (const c of criteria) {
-    const pc = perCriterion[c.key];
-    pc.avg = pc.count ? round1(sums[c.key] / pc.count) : null;
+    const v = values[c.key];
+    perCriterion[c.key] = { avg: v.length ? round1(v.reduce((a, b) => a + b, 0) / v.length) : null, count: v.length, spread: spreadOf(v), sd: stdDev(v) };
   }
-  return { raters, perCriterion, overall: n ? round1(total / n) : null };
+  return { raters: raterAvgs.length, perCriterion, overall: n ? round1(total / n) : null, overallSpread: spreadOf(raterAvgs), overallSd: stdDev(raterAvgs) };
+}
+
+/** Kriterien, bei denen die Prüfer mindestens `threshold` Punkte auseinanderliegen. */
+export function disagreements(summary: RatingSummary, threshold: number): string[] {
+  return Object.entries(summary.perCriterion)
+    .filter(([, c]) => c.spread !== null && c.spread >= threshold)
+    .map(([k]) => k);
 }
 
 export const formatScore = (n: number | null) => (n === null ? "–" : n.toLocaleString("de-DE", { minimumFractionDigits: 1, maximumFractionDigits: 1 }));

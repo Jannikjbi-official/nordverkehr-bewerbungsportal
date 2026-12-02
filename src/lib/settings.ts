@@ -81,6 +81,12 @@ export const settingsSchema = z.object({
   /** Standard-Prüfliste fürs Team (pro Stelle überschreibbar) */
   "review.checklist": z.string().max(2000).default(["Alter plausibel", "Bann-Liste geprüft", "Discord-Name passt zu den Regeln", "Antworten in eigenen Worten"].join("\n")),
   "interview.minStars": z.coerce.number().min(0).max(5).default(3),
+  /** Bewertungsbogen: so viele Prüfer (eigene Bewertungen) braucht eine Bewerbung vor Gespräch bzw. Annahme (0/1 = keine Hürde) */
+  "rating.requiredRaters": z.coerce.number().int().min(0).max(5).default(2),
+  /** Ab diesem Punkte-Unterschied zwischen zwei Prüfern (pro Kriterium) wird die Abweichung markiert */
+  "rating.disagreeAt": z.coerce.number().int().min(1).max(4).default(2),
+  /** Whitelist-Grenze: höchstens so viele angenommene Whitelist-Spieler gleichzeitig, danach Warteliste (0 = unbegrenzt) */
+  "whitelist.limit": z.coerce.number().int().min(0).max(100_000).default(0),
   /** Rückfrage mit Frist: Erinnerung an den Bewerber nach X Tagen ohne Antwort (0 = aus) */
   "followup.reminderDays": z.coerce.number().int().min(0).max(30).default(3),
   /** … und Vorschlag „schließen“ ans Team nach X Tagen */
@@ -138,6 +144,8 @@ export const settingsSchema = z.object({
   "interview.waitingRoomChannelId": channel(""),
   /** DM an den Betreuer so viele Minuten vor dem Gespräch (0 = aus) */
   "interview.teamReminderMinutes": z.coerce.number().int().min(0).max(240).default(15),
+  /** DM an den Bewerber so viele Minuten vor dem Gespräch (zusätzlich zur Erinnerung am Morgen, 0 = aus) */
+  "interview.applicantReminderMinutes": z.coerce.number().int().min(0).max(240).default(60),
   /** Störungs-Alarm in den Leitungs-Chat (fehlgeschlagene Zustellungen, ausgefallene Läufe) */
   "alerts.enabled": bool(true),
   "alerts.failedThreshold": z.coerce.number().int().min(1).max(100).default(3),

@@ -15,9 +15,9 @@ describe("Bewertungsbogen", () => {
   it("rechnet Schnitte pro Kriterium und insgesamt", () => {
     const s = summarizeRatings([{ scores: { kommunikation: 4, erfahrung: 2 } }, { scores: { kommunikation: 5 } }, { scores: {} }]);
     expect(s.raters).toBe(2);
-    expect(s.perCriterion.kommunikation).toEqual({ avg: 4.5, count: 2 });
-    expect(s.perCriterion.erfahrung).toEqual({ avg: 2, count: 1 });
-    expect(s.perCriterion.zeit).toEqual({ avg: null, count: 0 });
+    expect(s.perCriterion.kommunikation).toMatchObject({ avg: 4.5, count: 2 });
+    expect(s.perCriterion.erfahrung).toMatchObject({ avg: 2, count: 1 });
+    expect(s.perCriterion.zeit).toMatchObject({ avg: null, count: 0 });
     expect(s.overall).toBe(3.7);
     expect(summarizeRatings([]).overall).toBeNull();
   });

@@ -21,8 +21,11 @@ export const STATUS_HINT: Record<ApplicationStatus, string> = {
   WITHDRAWN: "Du hast die Bewerbung zurückgezogen.",
 };
 
-/** Hinweis je nach Bewerbungsart (z. B. nach der Annahme: Team vs. Whitelist vs. Beta). */
-export function statusHintFor(status: ApplicationStatus, kind: { acceptedHint: string }) {
+/** Hinweis je nach Bewerbungsart (z. B. nach der Annahme: Team vs. Whitelist vs. Beta) – auf der Warteliste mit Platz. */
+export function statusHintFor(status: ApplicationStatus, kind: { acceptedHint: string }, waitPlace?: number | null) {
+  if (status === "ACCEPTED" && waitPlace) {
+    return `Angenommen! Die Whitelist ist gerade voll – du stehst auf der Warteliste auf Platz ${waitPlace}. Sobald ein Platz frei wird, rückst du automatisch nach und bekommst eine Nachricht.`;
+  }
   return status === "ACCEPTED" ? kind.acceptedHint : STATUS_HINT[status];
 }
 

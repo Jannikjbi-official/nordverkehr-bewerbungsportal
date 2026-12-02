@@ -95,6 +95,8 @@ async function Editor({ params }: Pick<PageProps<"/team/positionen/[id]">, "para
             ratingCriteria: position.ratingCriteria ?? [],
             seats: position.seats ?? null,
             nickPrefix: position.nickPrefix ?? null,
+            acceptExtraRoleIds: position.acceptExtraRoleIds ?? [],
+            acceptRemoveRoleIds: position.acceptRemoveRoleIds ?? [],
             requireAdminApproval: !!position.requireAdminApproval,
             teamRoleIds: position.teamRoleIds ?? [],
           }}
