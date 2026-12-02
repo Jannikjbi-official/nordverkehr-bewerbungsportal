@@ -57,6 +57,11 @@ describe("classifyDiscordError", () => {
     expect(e.kind).toBe("dm_closed");
     expect(e.retryable).toBe(false);
   });
+  it("50278 (no mutual guilds) = Server-DMs aus – ebenfalls „DMs zu“", () => {
+    const e = classifyDiscordError(apiError(50278, 403));
+    expect(e.kind).toBe("dm_closed");
+    expect(e.retryable).toBe(false);
+  });
   it("Unknown Member = not_found", () => {
     expect(classifyDiscordError(apiError(10007, 404)).kind).toBe("not_found");
   });

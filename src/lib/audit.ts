@@ -6,6 +6,7 @@ export type AuditAction =
   | "application.submit"
   | "application.withdraw"
   | "application.claim"
+  | "application.dmnotice"
   | "application.release"
   | "data.reset"
   | "data.test"
@@ -95,6 +96,7 @@ export const AUDIT_LABELS: Record<string, string> = {
   "application.submit": "Bewerbung eingereicht",
   "application.withdraw": "Bewerbung zurückgezogen",
   "application.claim": "Bewerbung geclaimt",
+  "application.dmnotice": "Hinweis „DMs öffnen“ ausgelöst",
   "application.release": "Bewerbung freigegeben",
   "data.reset": "Alle Bewerbungen gelöscht",
   "data.test": "Testbewerbungen",

@@ -28,7 +28,9 @@ const FINAL: ApplicationStatus[] = ["ACCEPTED", "REJECTED"];
 export async function changeStatus(opts: {
   applicationId: string;
   to: ApplicationStatus;
-  actorId: string;
+  /** null = automatisch durch das Portal (dann `actorLabel` als Name) */
+  actorId: string | null;
+  actorLabel?: string;
   note?: string | null;
   reason?: string | null;
   /** Kategorie des Absagegrunds (nur bei „Abgelehnt“) */
@@ -46,6 +48,7 @@ export async function changeStatus(opts: {
   }
   // Vier-Augen-Prinzip (pro Stelle): Annahme erst ab X Pro-Stimmen bzw. nur durch Admins
   if (opts.to === "ACCEPTED") {
+    if (!opts.actorId) throw new UserFacingError("Annehmen geht nur durch das Team.");
     const block = await acceptBlockReason(app.id, app.position, opts.actorId);
     if (block) throw new UserFacingError(block);
   }
@@ -101,15 +104,16 @@ export async function changeStatus(opts: {
     // erneut im Gespräch → alten, vergangenen Termin vergessen, damit neu gebucht werden kann
     if (opts.to !== "INTERVIEW") await releaseFutureSlot(tx, app.id, now);
     else if (!opts.keepInterview) await clearPastInterview(tx, app.id, now);
-    const actor = await tx.user.findUnique({ where: { id: opts.actorId }, select: { globalName: true, username: true } });
+    const actor = opts.actorId ? await tx.user.findUnique({ where: { id: opts.actorId }, select: { globalName: true, username: true } }) : null;
+    const actorText = actor ? actorName(actor) : (opts.actorLabel ?? "Team");
     const logJob = await botLog(
-      `🔁 **${app.publicId}** (${app.position.title}): ${STATUS_LABEL[app.status]} → **${STATUS_LABEL[opts.to]}** – von ${esc(actor ? actorName(actor) : "Team")}`,
+      `🔁 **${app.publicId}** (${app.position.title}): ${STATUS_LABEL[app.status]} → **${STATUS_LABEL[opts.to]}** – von ${esc(actorText)}`,
       { tx, applicationId: app.id, url: `${publicEnv.appUrl}/team/bewerbungen/${app.id}` },
     );
     if (logJob) jobIds.push(logJob);
     // Abgeschlossen → letzter Hinweis im Discord-Thread, dann archivieren
     if (FINAL.includes(opts.to)) {
-      const t = await postToThread(app, `${opts.to === "ACCEPTED" ? "✅" : "❌"} **${STATUS_LABEL[opts.to]}** – von ${esc(actor ? actorName(actor) : "Team")}. Thread wird archiviert.`, {
+      const t = await postToThread(app, `${opts.to === "ACCEPTED" ? "✅" : "❌"} **${STATUS_LABEL[opts.to]}** – von ${esc(actorText)}. Thread wird archiviert.`, {
         tx,
         archive: true,
         kind: "final",

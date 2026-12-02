@@ -61,6 +61,13 @@ export const prismaOutboxStore: OutboxStore = {
         await tx.application.update({ where: { id: job.applicationId }, data: { confirmationDmStatus: status } });
       }
     });
+    // Bestätigung kam wegen geschlossener DMs nicht an → Hinweis im privaten Thread + Frist (lib/applications/dm-deadline.ts)
+    if (dmClosed && job.applicationId && purposeOf(job) === "confirmation") {
+      const { startDmNotice } = await import("@/lib/applications/dm-deadline");
+      await startDmNotice(db, job.applicationId, { mode: "auto" })
+        .then((r) => (r.ok ? null : console.info("[dm-deadline] kein Hinweis:", r.error)))
+        .catch((e) => console.error("[dm-deadline]", e));
+    }
     // Nur DM-Fehler protokollieren (ein fehlgeschlagener Log-Post erzeugt keinen weiteren Log)
     const p = job.payload as OutboxPayload;
     if (p.type === "DM" && p.purpose !== "notify" && p.purpose !== "digest") {

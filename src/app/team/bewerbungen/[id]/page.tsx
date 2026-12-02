@@ -23,6 +23,8 @@ import {
 import { MessageComposer } from "@/components/team/MessageComposer";
 import { ClaimBox } from "@/components/team/ClaimBox";
 import { HelpLink } from "@/components/team/HelpLink";
+import { DmNoticeButton } from "@/components/team/DmNoticeButton";
+import { DM_DEADLINE_KINDS } from "@/lib/applications/dm-deadline";
 import { AckWithdrawalButton } from "@/components/team/AckWithdrawalButton";
 import { avatarUrl } from "@/lib/discord/snowflake";
 import { AiPanel } from "@/components/team/AiPanel";
@@ -166,6 +168,12 @@ async function Detail({ params, searchParams }: PageProps<"/team/bewerbungen/[id
   // Phase 2 (Gespräch) erst ab X Sternen Team-Schnitt
   const interviewBlock = kindOf(app.position.type.key).interview && ["SUBMITTED", "IN_REVIEW"].includes(app.status) ? interviewBlockText(ratingSummary.overall, settings["interview.minStars"], formatScore) : null;
   const kind = kindOf(app.position.type.key);
+  // Hinweis „DMs öffnen“ mit Frist (lib/applications/dm-deadline.ts) – nur wenn DMs nicht ankommen
+  const dmPanel =
+    DM_DEADLINE_KINDS.includes(kind.key) &&
+    !app.isTest &&
+    ["SUBMITTED", "IN_REVIEW", "INTERVIEW"].includes(app.status) &&
+    (dmIssue || !!app.dmDeadlineAt || !!app.dmNoticeManualAt || app.messages.some((m) => m.deliveryStatus === "DM_CLOSED"));
   // Zwei Prüfer: Gespräch und Annahme erst, wenn genug Teammitglieder bewertet haben
   const openForRating = ["SUBMITTED", "IN_REVIEW", "INTERVIEW"].includes(app.status);
   const ratersInterviewBlock = kind.interview && ["SUBMITTED", "IN_REVIEW"].includes(app.status) ? ratersBlockText(ratingSummary.raters, settings["rating.requiredRaters"], "INTERVIEW") : null;
@@ -402,7 +410,7 @@ async function Detail({ params, searchParams }: PageProps<"/team/bewerbungen/[id
           Der Bewerber hat vor der Bearbeitung Antworten ergänzt. Die Antworten unten sind der aktuelle Stand; KI-Einordnung und KI-Punkte wurden neu berechnet.
         </Notice>
       )}
-      {(dmIssue || flags.length > 0 || activeBan) && (
+      {(dmIssue || dmPanel || flags.length > 0 || activeBan) && (
         <div className="grid gap-2">
           {activeBan && (
             <Notice tone="danger" icon={WarningCircle} title="Nutzer ist gesperrt">
@@ -414,6 +422,17 @@ async function Detail({ params, searchParams }: PageProps<"/team/bewerbungen/[id
             <Notice tone="danger" icon={DiscordLogo} title="Bestätigungs-DM konnte nicht zugestellt werden">
               Der Bewerber hat DMs deaktiviert oder ist nicht auf dem Server. Nachrichten erscheinen trotzdem im Portal.{" "}
               <HelpLink id="bestaetigung" />
+            </Notice>
+          )}
+          {dmPanel && (
+            <Notice tone="warn" icon={DiscordLogo} title="DMs öffnen lassen">
+              <DmNoticeButton
+                applicationId={app.id}
+                deadline={app.dmDeadlineAt ? app.dmDeadlineAt.toISOString() : null}
+                manualUsed={!!app.dmNoticeManualAt}
+                hours={settings["applications.dmDeadlineHours"]}
+              />{" "}
+              <HelpLink id="dm-frist" />
             </Notice>
           )}
           {flags.length > 0 && (

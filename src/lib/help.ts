@@ -311,7 +311,12 @@ export const HELP: HelpSection[] = [
       {
         id: "bestaetigung",
         term: "Bestätigungs-DM",
-        text: "Geht direkt nach dem Absenden an den Bewerber. Hat er DMs zu, erscheint oben in der Bewerbung „Bestätigungs-DM konnte nicht zugestellt werden“ – er sieht alles trotzdem im Portal.",
+        text: "Geht direkt nach dem Absenden an den Bewerber. Hat er DMs zu, erscheint oben in der Bewerbung „Bestätigungs-DM konnte nicht zugestellt werden“ – er sieht alles trotzdem im Portal. Gleichzeitig startet die DM-Frist (siehe dort).",
+      },
+      {
+        id: "dm-frist",
+        term: "DM-Frist (DMs geschlossen)",
+        text: "Kommt die Bestätigungs-DM nicht an, weil der Bewerber DMs zu hat (Discord meldet 50007 oder – bei für den Server ausgeschalteten DMs – 50278), legt der Bot im **Stellen-Kanal** einen **privaten Thread** an (nur Bewerber und Team sehen ihn), erwähnt ihn dort und erklärt, wie man DMs öffnet – mit den Knöpfen „App hinzufügen“ und „DMs sind offen – jetzt prüfen“. Ab dann läuft eine Frist (Standard 2 Stunden, Admin → Bewerbungen & Ablauf; 0 = aus). Alle paar Minuten versucht der Bot eine kurze DM – klappt sie, ist alles gut und liegengebliebene DMs gehen raus. Mit „DMs sind offen – jetzt prüfen“ (Thread oder Portal) geht es sofort. Sind die DMs bei Fristende noch zu, wird die Bewerbung **automatisch abgelehnt** (Grund „DMs geschlossen“, **ohne Sperrfrist** – nach dem Öffnen kann man sich direkt neu bewerben). Wer schon im Gespräch ist, wird nicht automatisch abgelehnt. Scheitert später eine andere DM, kann das Team den Hinweis auf der Bewerbung **einmal** von Hand auslösen. Gilt für Team, Whitelist und Beta. Beim Einloggen fragt Discord außerdem, ob unsere App „zu meinen Apps“ hinzugefügt werden darf („Dir Direktnachrichten senden“) – wer das bestätigt, bekommt unsere DMs auch bei geschlossenen Server-DMs.",
       },
     ],
   },

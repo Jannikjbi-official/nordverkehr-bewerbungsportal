@@ -196,8 +196,7 @@ describe("Hilfe & Changelog", () => {
   it("Begriff „Warteliste“ existiert", () => {
     expect(HELP_IDS).toContain("warteliste");
   });
-  it("neuer Changelog-Eintrag steht oben", () => {
-    expect(CHANGELOG[0].id).toBe("v1.6");
-    expect(CHANGELOG[0].items.length).toBeGreaterThan(3);
+  it("Changelog-Eintrag v1.6 vorhanden", () => {
+    expect(CHANGELOG.find((c) => c.id === "v1.6")?.items.length).toBeGreaterThan(3);
   });
 });

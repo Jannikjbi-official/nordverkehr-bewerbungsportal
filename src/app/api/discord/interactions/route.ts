@@ -76,6 +76,13 @@ export async function POST(req: Request) {
 
   // 3 = Knopf
   if (i.type !== 3 || !i.data?.custom_id) return Response.json(ephemeral("Diese Aktion kenne ich nicht."));
+  // Hinweis „DMs öffnen“ (privater Thread im Stellen-Kanal): sofort prüfen – nur die eigene Bewerbung
+  {
+    const { parseDmCheckId, checkDmNow } = await import("@/lib/applications/dm-deadline");
+    const dmCheck = parseDmCheckId(i.data.custom_id);
+    const who = i.member?.user.id ?? i.user?.id;
+    if (dmCheck) return Response.json(ephemeral(who ? await checkDmNow(db, dmCheck, { discordId: who }, { later: (fn) => after(fn) }) : "Das hat nicht geklappt."));
+  }
   const action = parseCustomId(i.data.custom_id);
   if (!action) return Response.json(ephemeral("Dieser Knopf ist veraltet."));
 

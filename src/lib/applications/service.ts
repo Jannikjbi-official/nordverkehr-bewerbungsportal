@@ -36,7 +36,7 @@ export async function getEligibility(userId: string, position: { id: string; sta
   const [previous, ban] = await Promise.all([
     db.application.findMany({
       where: { userId, positionId: position.id },
-      select: { id: true, status: true, decidedAt: true },
+      select: { id: true, status: true, decidedAt: true, rejectionCategory: true },
     }),
     db.userBan.findFirst({
       where: { subjectId: userId, liftedAt: null, OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] },

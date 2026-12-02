@@ -28,7 +28,7 @@ import { db } from "@/lib/db";
 import { getBotProfile } from "@/lib/discord/bot-profile";
 import { getAccess } from "@/lib/auth/user-access";
 import { applyGuildState, guildStateKnown } from "@/lib/applications/guild-watch";
-import { publicEnv } from "@/lib/env";
+import { env, publicEnv } from "@/lib/env";
 import { waitlistPosition } from "@/lib/whitelist/waitlist";
 import { ACTIVE_STATUSES, FOLLOW_UP_DAYS, STATUS_LABEL, canFollowUp, statusHintFor, timelineFor, isInProcessing } from "@/lib/applications/status";
 import { formatAnswerForDisplay, type AnswerValue } from "@/lib/applications/form";
@@ -36,6 +36,8 @@ import { getSettings } from "@/lib/settings";
 import { AMENDABLE_TYPES, canAmend, getQueueInfo, queueText } from "@/lib/applications/queue";
 import { AmendForm } from "@/components/dashboard/AmendForm";
 import { AwayForm } from "@/components/AwayForm";
+import { DmCheckButton } from "@/components/dashboard/DmCheckButton";
+import { appInstallUrl } from "@/lib/applications/dm-deadline";
 import { setApplicantAwayAction } from "@/app/actions/application";
 import { isNight } from "@/lib/night";
 import type { ApplicationStatus } from "@prisma/client";
@@ -93,6 +95,8 @@ async function Detail({ params, searchParams }: PageProps<"/dashboard/[id]">) {
     : [];
   const nightText = `Nachtruhe bis ${settings["night.end"]} Uhr – das Team schläft. Deine Nachricht kommt trotzdem an, ab ${settings["night.end"]} Uhr meldet sich jemand persönlich.${settings["night.aiReply"] ? " Bis dahin antwortet dir unser Bot automatisch." : ""}`;
   const dmIssue = app.confirmationDmStatus === "DM_CLOSED" || app.confirmationDmStatus === "FAILED";
+  // „App hinzufügen“ – Bot-DMs kommen dann auch bei geschlossenen Server-DMs an
+  const installUrl = app.dmDeadlineAt ? appInstallUrl(env().AUTH_DISCORD_ID) : null;
   const unread = app.messages.some((m) => m.direction === "TEAM_TO_APPLICANT" && !m.readAt);
   // Selbstbuchung: im Gespräch ohne festen Termin (oder mit selbst gebuchtem)
   const selfBooking = app.status === "INTERVIEW" && (!app.interviewAt || !!app.slot);
@@ -139,7 +143,26 @@ async function Detail({ params, searchParams }: PageProps<"/dashboard/[id]">) {
         </Notice>
       )}
 
-      {dmIssue && (
+      {app.dmDeadlineAt && (
+        <Notice tone="danger" icon={DiscordLogo} title="Bitte mach deine Discord-DMs auf!">
+          Wir erreichen dich nicht per Direktnachricht. Über DMs läuft alles zu deiner Bewerbung – Rückfragen, Gesprächstermin, Entscheidung. Sind
+          deine DMs bis <strong>{formatDayTime(app.dmDeadlineAt)}</strong> nicht offen, wird die Bewerbung automatisch abgelehnt (danach kannst du dich
+          direkt neu bewerben). So geht&apos;s: Rechtsklick auf den Nordverkehr-Server → Privatsphäre-Einstellungen → „Direktnachrichten“ einschalten.
+          Auf Discord findest du dazu auch einen privaten Thread im Stellen-Kanal.
+          {installUrl && (
+            <>
+              {" "}
+              Oder ohne Einstellungen:{" "}
+              <a className="nv-link" href={installUrl} target="_blank" rel="noreferrer">
+                unsere App zu deinen Apps hinzufügen
+              </a>{" "}
+              – dann kommen unsere DMs immer an.
+            </>
+          )}
+          <DmCheckButton applicationId={app.id} />
+        </Notice>
+      )}
+      {dmIssue && !app.dmDeadlineAt && (
         <Notice tone="warn" icon={DiscordLogo} title="Wir konnten dir keine Discord-DM schicken.">
           Wahrscheinlich hast du Direktnachrichten von Servermitgliedern deaktiviert oder bist nicht auf unserem Discord.
           Kein Problem – alle Nachrichten findest du auch hier. Damit du nichts verpasst: Discord → Servereinstellungen →

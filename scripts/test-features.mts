@@ -828,6 +828,49 @@ try {
     await saveSettings({ "rating.requiredRaters": 0 }, team.id);
     check(!(await buildTeamOverview(db)).punkte.some((x) => x.label.includes("zweite Bewertung")), "Übersicht: ohne Prüfer-Hürde kein Punkt „zweite Bewertung“");
     await db.application.delete({ where: { id: oldNew.id } });
+
+    // ── DMs zu (50278): Hinweis im privaten Thread, Frist, Absage „DMs geschlossen“ ohne Sperrfrist
+    {
+      const { startDmNotice, runDmDeadlines } = await import("../src/lib/applications/dm-deadline");
+      const { DiscordRequestError } = await import("../src/lib/discord/client");
+      const { getEligibility } = await import("../src/lib/applications/service");
+      await saveSettings({ "applications.dmDeadlineHours": 2, "discord.jobsChannelId": "120000000000000001" }, team.id);
+      const threads: string[] = [];
+      const closed = async () => {
+        throw new DiscordRequestError("no mutual guilds", "dm_closed", 50278, 403);
+      };
+      const api = {
+        getMember: async () => null, openDm: async () => "dm", postMessage: async (ch: string) => (ch === "dm" ? closed() : "m"), editMessage: async () => {}, deleteMessage: async () => {},
+        addRole: async () => {}, removeRole: async () => {}, setNick: async () => {}, startThread: async () => "t", archiveThread: async () => {},
+        createPrivateThread: async () => { threads.push("x"); return "130000000000000001"; }, addThreadMember: async () => {}, closeThread: async () => {},
+      } as unknown as import("../src/lib/discord/client").DiscordApi;
+      const dmApp = await wlApp("Dora", "100000000000000410", "NV-W-8");
+      await db.application.update({ where: { id: dmApp.id }, data: { status: "SUBMITTED" } });
+      const t0 = new Date();
+      const r = await startDmNotice(db, dmApp.id, { mode: "auto" }, api, t0);
+      const after1 = await db.application.findUniqueOrThrow({ where: { id: dmApp.id } });
+      check(r.ok && threads.length === 1 && !!after1.dmDeadlineAt && after1.dmNoticeThreadId === "130000000000000001", "DMs zu: privater Thread im Stellen-Kanal, Frist läuft");
+      check(!(await startDmNotice(db, dmApp.id, { mode: "auto" }, api, t0)).ok, "DMs zu: Hinweis startet nur einmal");
+      await runDmDeadlines(db, api, new Date(t0.getTime() + 3 * 3_600_000));
+      const after2 = await db.application.findUniqueOrThrow({ where: { id: dmApp.id } });
+      check(after2.status === "REJECTED" && after2.rejectionCategory === "DMS" && !after2.dmDeadlineAt, "Frist abgelaufen: automatisch abgelehnt (Grund „DMs geschlossen“)");
+      const sc = await db.statusChange.findFirst({ where: { applicationId: dmApp.id, to: "REJECTED" } });
+      check(!!sc && sc.actorId === null, "Absage durch das Portal (ohne Teammitglied)");
+      const pos = await db.position.findUniqueOrThrow({ where: { id: wl.id } });
+      const elig = await getEligibility(dmApp.userId, pos);
+      check(!JSON.stringify(elig).includes("cooldown"), "Absage wegen DMs: keine Sperrfrist");
+      await db.application.update({ where: { id: dmApp.id }, data: { rejectionCategory: "SONSTIGES" } });
+      check(JSON.stringify(await getEligibility(dmApp.userId, pos)).includes("cooldown"), "… eine normale Absage hätte eine Sperrfrist");
+      // Im Gespräch: nicht automatisch ablehnen
+      const dmIv = await wlApp("Ida", "100000000000000411", "NV-W-9");
+      await db.application.update({ where: { id: dmIv.id }, data: { status: "INTERVIEW" } });
+      await startDmNotice(db, dmIv.id, { mode: "manual", actorId: team.id, actorName: "Jonas" }, api, t0);
+      await runDmDeadlines(db, api, new Date(t0.getTime() + 3 * 3_600_000));
+      const iv = await db.application.findUniqueOrThrow({ where: { id: dmIv.id } });
+      check(iv.status === "INTERVIEW" && !iv.dmDeadlineAt && !!iv.dmNoticeManualAt, "Im Gespräch: Frist endet, aber keine automatische Absage");
+      check(!(await startDmNotice(db, dmIv.id, { mode: "manual", actorId: team.id, actorName: "Jonas" }, api, t0)).ok, "Team-Hinweis geht pro Bewerbung nur einmal");
+      await saveSettings({ "discord.jobsChannelId": "" }, team.id);
+    }
     await saveSettings({ "discord.autoRoleOnAccept": false, "discord.acceptExtraRoleIds": "", "discord.welcomeChannelId": "" }, team.id);
   }
 

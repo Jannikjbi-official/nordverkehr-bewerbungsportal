@@ -560,3 +560,14 @@ export async function askPositionAction(positionId: string, question: string): P
   const r = await answerPositionQuestion(user.id, position, question);
   return r.ok ? { ok: true, data: { answer: r.answer } } : r;
 }
+
+/** Bewerber: „DMs sind offen – jetzt prüfen“ (laufende DM-Frist). */
+export async function checkDmAction(applicationId: string): Promise<ActionResult<{ message: string }>> {
+  const user = await requireUser();
+  if (typeof applicationId !== "string" || !/^[a-z0-9]{10,40}$/i.test(applicationId)) return { ok: false, error: "Bewerbung nicht gefunden." };
+  if (!(await rateLimit(`dm-check:${user.id}`, 12, 600)).ok) return { ok: false, error: "Zu viele Versuche – kurz warten." };
+  const { checkDmNow } = await import("@/lib/applications/dm-deadline");
+  const message = await checkDmNow(db, applicationId, { userId: user.id }, { later: (fn) => after(fn) });
+  refresh();
+  return { ok: true, data: { message } };
+}

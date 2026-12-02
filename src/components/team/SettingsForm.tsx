@@ -141,6 +141,7 @@ export function SettingsForm({ section, settings, env, channels, spend, spendMic
         <div className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2">
           {num("applications.minAge", "Mindestalter", "Pro Position überschreibbar.")}
           {num("applications.cooldownDays", "Sperrfrist nach Ablehnung (Tage)", "0 = keine Sperrfrist. Pro Position überschreibbar.")}
+          {num("applications.dmDeadlineHours", "Frist bei geschlossenen DMs (Stunden)", "Kommt die Bestätigungs-DM nicht an, bekommt der Bewerber einen Hinweis in einem privaten Thread im Stellen-Kanal. Sind die DMs nach dieser Zeit noch zu, wird die Bewerbung automatisch abgelehnt (ohne Sperrfrist, im Gespräch nie). 0 = aus.")}
           <div>
             <label htmlFor="pt" className="nv-field-label">
               Ungefähre Bearbeitungszeit

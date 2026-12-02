@@ -28,8 +28,10 @@ interface DiscordProfile {
 
 /**
  * Auth.js (v5) – Login ausschließlich über Discord.
- * Scope nur `identify`: Rollen prüft der Bot serverseitig, wir brauchen
- * keine weiteren Rechte vom Nutzer.
+ * Scope `identify` + `applications.commands` mit integration_type 1: Rollen prüft der Bot
+ * serverseitig; die App wird dabei „zu meinen Apps“ hinzugefügt (Discord fragt „Dir
+ * Direktnachrichten senden“). Dann kommen Bot-DMs auch an, wenn jemand DMs für den
+ * Server ausgeschaltet hat – ohne das antwortet Discord mit 50278.
  *
  * Sitzungen sind JWTs mit Nutzer-ID + sessionVersion. Die Version wird bei
  * jedem Request mit der Datenbank verglichen (src/lib/auth/session.ts) –
@@ -38,7 +40,7 @@ interface DiscordProfile {
 export const { handlers, auth, signIn, signOut } = NextAuth({
   providers: [
     Discord({
-      authorization: { params: { scope: "identify" } },
+      authorization: { params: { scope: "identify applications.commands", integration_type: "1" } },
     }),
     // NUR lokal: Login als Seed-Nutzer ohne Discord (siehe README)
     ...(isDevLoginEnabled()

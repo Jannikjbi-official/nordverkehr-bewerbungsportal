@@ -429,6 +429,15 @@ model Application {
   waitlistedAt            DateTime?
   /// Von der Warteliste nachgerückt am
   waitlistPromotedAt      DateTime?
+  /// DMs zu: Hinweis im privaten Thread (Stellen-Kanal) mit Frist – danach automatische Absage (lib/applications/dm-deadline.ts)
+  dmNoticeAt              DateTime?
+  /// Laufende Frist (null = keine)
+  dmDeadlineAt            DateTime?
+  dmNoticeThreadId        String?
+  /// Team hat den Hinweis von Hand ausgelöst (geht nur einmal)
+  dmNoticeManualAt        DateTime?
+  /// Letzter Versuch, eine DM zuzustellen (während der Frist)
+  dmProbeAt               DateTime?
   /// Geplante Erinnerungs-DM an den Bewerber kurz vor dem Gespräch (Outbox-Job)
   applicantReminderJobId  String?
 
@@ -476,6 +485,7 @@ model Application {
   @@index([userId])
   @@index([submittedAt])
   @@index([waitlistedAt])
+  @@index([dmDeadlineAt])
 }
 
 /// Eingereichte Antwort inkl. Snapshot der Frage (Formular-Änderungen verfälschen alte Bewerbungen nicht)

@@ -59,6 +59,6 @@ describe("Team-Übersicht: Zugang", () => {
   });
 
   it("Changelog erwähnt die Team-Übersicht", () => {
-    expect(CHANGELOG[0].items.some((i) => i.text.includes("Team-Übersicht"))).toBe(true);
+    expect(CHANGELOG.some((c) => c.items.some((i) => i.text.includes("Team-Übersicht")))).toBe(true);
   });
 });

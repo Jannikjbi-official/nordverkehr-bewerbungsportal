@@ -12,10 +12,13 @@ export const REJECTION_CATEGORIES = [
   { key: "GESPRAECH", label: "Gespräch nicht überzeugend" },
   { key: "PASSUNG", label: "Passt nicht ins Team" },
   { key: "KAPAZITAET", label: "Stelle schon besetzt" },
+  { key: "DMS", label: "DMs geschlossen (ohne Sperrfrist)" },
   { key: "SONSTIGES", label: "Sonstiges" },
 ] as const;
 
 export type RejectionCategory = (typeof REJECTION_CATEGORIES)[number]["key"];
+/** Absage wegen geschlossener DMs: keine Sperrfrist – wer die DMs aufmacht, kann sich gleich neu bewerben. */
+export const NO_COOLDOWN_CATEGORIES: readonly string[] = ["DMS"];
 export const REJECTION_KEYS = REJECTION_CATEGORIES.map((c) => c.key) as [RejectionCategory, ...RejectionCategory[]];
 export const REJECTION_LABEL = Object.fromEntries(REJECTION_CATEGORIES.map((c) => [c.key, c.label])) as Record<RejectionCategory, string>;
 

@@ -3,13 +3,14 @@
  */
 import type { ApplicationStatus, PositionStatus } from "@prisma/client";
 import { OPEN_STATUSES } from "@/lib/applications/status";
+import { NO_COOLDOWN_CATEGORIES } from "@/lib/applications/rejection";
 
 export interface EligibilityInput {
   now: Date;
   position: { id: string; status: PositionStatus; cooldownDays: number | null; minAge: number | null };
   settings: { cooldownDays: number; minAge: number };
   /** Alle bisherigen Bewerbungen dieses Nutzers auf diese Position */
-  previous: { id: string; status: ApplicationStatus; decidedAt: Date | null }[];
+  previous: { id: string; status: ApplicationStatus; decidedAt: Date | null; rejectionCategory?: string | null }[];
   activeBan: { reason: string; expiresAt: Date | null } | null;
 }
 
@@ -60,7 +61,8 @@ export function checkEligibility(input: EligibilityInput): EligibilityResult {
 
   const cooldownDays = effectiveCooldownDays(position, input.settings);
   const lastRejection = previous
-    .filter((a) => a.status === "REJECTED" && a.decidedAt)
+    // Absage wegen geschlossener DMs zählt nicht (keine Sperrfrist)
+    .filter((a) => a.status === "REJECTED" && a.decidedAt && !NO_COOLDOWN_CATEGORIES.includes(a.rejectionCategory ?? ""))
     .sort((a, b) => b.decidedAt!.getTime() - a.decidedAt!.getTime())[0];
   if (lastRejection && cooldownDays > 0) {
     const until = new Date(lastRejection.decidedAt!.getTime() + cooldownDays * DAY);

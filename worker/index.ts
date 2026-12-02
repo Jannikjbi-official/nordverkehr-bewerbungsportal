@@ -22,6 +22,7 @@ import { runRetention } from "@/lib/retention";
 import { ACTIVE_STATUSES } from "@/lib/applications/status";
 import { handleVoiceState } from "@/lib/team/voice";
 import { beat } from "@/lib/team/alerts";
+import { runDmDeadlines } from "@/lib/applications/dm-deadline";
 
 const OUTBOX_INTERVAL_MS = 15_000;
 const RETENTION_INTERVAL_MS = 6 * 60 * 60 * 1000;
@@ -105,6 +106,21 @@ async function outboxTick() {
   }
 }
 
+let dmRunning = false;
+/** DMs geschlossen: Test-DMs während der Frist, danach automatische Absage */
+async function dmDeadlineTick() {
+  if (dmRunning) return;
+  dmRunning = true;
+  try {
+    const n = await runDmDeadlines(db);
+    if (n) log(`DM-Fristen: ${n} erledigt`);
+  } catch (e) {
+    console.error("[worker] DM-Fristen-Fehler", e);
+  } finally {
+    dmRunning = false;
+  }
+}
+
 async function retentionTick() {
   try {
     const r = await runRetention();
@@ -124,11 +140,13 @@ async function main() {
   void retentionTick();
   const t1 = setInterval(outboxTick, OUTBOX_INTERVAL_MS);
   const t2 = setInterval(retentionTick, RETENTION_INTERVAL_MS);
+  const t3 = setInterval(dmDeadlineTick, 60_000);
 
   const shutdown = async (signal: string) => {
     log(`${signal} – fahre herunter`);
     clearInterval(t1);
     clearInterval(t2);
+    clearInterval(t3);
     await client?.destroy().catch(() => {});
     await db.$disconnect().catch(() => {});
     process.exit(0);
