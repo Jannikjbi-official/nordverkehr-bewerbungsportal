@@ -119,7 +119,7 @@ describe("Discord-Nachrichten (Components V2)", () => {
     expect(t).not.toContain("Verbessert");
     expect(t).toContain("11. November 2026");
     expect(t).toContain("## Version 1.3");
-    expect(JSON.stringify(cl.components)).not.toContain("logo.png");
+    expect(JSON.stringify(cl.components)).not.toContain("bewerbung-symbol.png");
   });
 });
 

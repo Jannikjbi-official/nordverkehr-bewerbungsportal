@@ -28,9 +28,18 @@ export function SiteHeader() {
                 height={148}
                 loading="eager"
                 fetchPriority="high"
-                className="h-[22px] sm:h-[24px] w-auto"
+                className="hidden sm:block h-[24px] w-auto"
               />
-              <span className="hidden sm:inline nv-mono !text-[0.65rem] border-l border-line pl-3">Bewerbung</span>
+              {/* Portal-Logo: Nordverkehr-n mit Haken + „bewerbung“ */}
+              <Image
+                src="/brand/bewerbung-logo.png"
+                alt="Bewerbung"
+                width={1114}
+                height={216}
+                loading="eager"
+                fetchPriority="high"
+                className="h-[26px] sm:h-[28px] w-auto sm:border-l sm:border-line sm:pl-3"
+              />
             </Link>
             <PortalNavLinks />
           </div>

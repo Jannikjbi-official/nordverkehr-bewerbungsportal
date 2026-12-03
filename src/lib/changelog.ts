@@ -88,10 +88,11 @@ export const CHANGELOG: ChangelogEntry[] = [
     id: "v1.7",
     version: "1.7",
     date: "2026-12-03",
-    title: "DMs kommen sicherer an",
+    title: "DMs kommen sicherer an, eigenes Logo",
     items: [
       { kind: "neu", text: "**DMs kommen sicherer an** – beim Einloggen fragt Discord jetzt zusätzlich, ob unsere App dir Direktnachrichten senden darf. Mit dem Okay erreichen dich Rückfragen, Termine und Entscheidungen auch dann, wenn du DMs für den Nordverkehr-Server ausgeschaltet hast. Wirkt ab dem nächsten Login." },
       { kind: "neu", text: "**DMs zu? Erst Hinweis, dann Frist** – kommt die Bestätigung nicht per DM an, erwähnt dich der Bot in einem privaten Thread im Stellen-Kanal und erklärt, wie du DMs öffnest – oder die App mit „App hinzufügen“ zu deinen Apps holst. Sind die DMs nach 2 Stunden noch zu, wird die Bewerbung automatisch abgelehnt – ohne Sperrfrist, du kannst dich danach direkt neu bewerben. Wer schon im Gespräch ist, wird nicht automatisch abgelehnt. Das Team kann den Hinweis pro Bewerbung auch einmal selbst auslösen." },
+      { kind: "neu", text: "**Eigenes Logo** – das Bewerbungsportal hat jetzt ein eigenes Logo: das Nordverkehr-n mit Haken und „bewerbung“. Du siehst es oben in der Kopfzeile, beim Einloggen, als Symbol im Browser-Tab, in den Discord-Nachrichten des Portals und als Vorschaubild, wenn jemand einen Link zum Portal teilt." },
       { kind: "besser", text: "**Geschlossene Server-DMs erkannt** – sind DMs nur für unseren Server aus, meldet Discord das anders als sonst. Das Portal erkennt beides jetzt als „DMs zu“ statt als Fehler." },
     ],
   },

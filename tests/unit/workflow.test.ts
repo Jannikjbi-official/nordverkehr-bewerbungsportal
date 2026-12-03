@@ -32,13 +32,13 @@ describe("Absender der DM", () => {
     expect(embedAuthor(null).name).toBe("NORDVERKEHR // TEAM");
     const msg = buildApplicantMessage({ title: "Hi", body: "Text" });
     expect(v2Text(msg)).toContain("-# NORDVERKEHR // TEAM");
-    expect(JSON.stringify(msg.components)).toContain("logo.png");
+    expect(JSON.stringify(msg.components)).toContain("bewerbung-symbol.png");
   });
   it("persönlich: Name + Avatar", () => {
     const msg = buildApplicantMessage({ title: "Hi", body: "Text", author: { name: "Jonas", iconUrl: "https://cdn.discordapp.com/x.png" } });
     expect(v2Text(msg)).toContain("-# Jonas · Nordverkehr-Team");
     expect(JSON.stringify(msg.components)).toContain("https://cdn.discordapp.com/x.png");
-    expect(JSON.stringify(msg.components)).not.toContain("logo.png");
+    expect(JSON.stringify(msg.components)).not.toContain("bewerbung-symbol.png");
   });
 });
 

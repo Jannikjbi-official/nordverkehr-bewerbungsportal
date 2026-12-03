@@ -80,7 +80,7 @@ export function DiscordPreview({
       </button>
       <div className="flex gap-3">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/logo.png" alt="" className="h-10 w-10 rounded-full object-contain p-1.5" style={{ background: t.avatarBg }} />
+        <img src="/brand/bewerbung-symbol.png" alt="" className="h-10 w-10 rounded-full object-contain p-1.5" style={{ background: t.avatarBg }} />
         <div className="min-w-0 flex-1">
           <p className="flex items-center gap-1.5 pr-16">
             <span className="font-medium" style={{ color: t.name }}>
@@ -111,7 +111,7 @@ export function DiscordPreview({
               ) : (
                 // Als Team: Nordverkehr-Logo als Profilbild
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src="/logo.png" alt="" className="h-16 w-16 shrink-0 rounded-lg object-contain p-2" style={{ background: t.avatarBg }} />
+                <img src="/brand/bewerbung-symbol.png" alt="" className="h-16 w-16 shrink-0 rounded-lg object-contain p-2" style={{ background: t.avatarBg }} />
               )}
             </div>
             <hr className="my-3 border-0 h-px" style={{ background: t.line }} />

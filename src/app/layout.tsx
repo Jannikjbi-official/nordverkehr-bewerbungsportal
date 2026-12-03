@@ -31,14 +31,20 @@ export const metadata: Metadata = {
   title: { default: "Team-Bewerbung | Nordverkehr", template: "%s | Nordverkehr" },
   description:
     "Werde Teil des Teams von Nordverkehr – Hamburg-Roleplay. Offene Positionen ansehen, ehrlich bewerben, Status jederzeit verfolgen.",
-  icons: { icon: "/logo.png", apple: "/icons/apple-180.png" },
+  icons: {
+    icon: [
+      { url: "/brand/favicon-64.png", sizes: "64x64", type: "image/png" },
+      { url: "/brand/bewerbung-symbol.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: "/icons/apple-180.png",
+  },
   // Vom Startbildschirm geöffnet: ohne Browserleiste, eigener Name
   appleWebApp: { capable: true, title: "Nordverkehr", statusBarStyle: "black" },
   openGraph: {
     type: "website",
     siteName: "Nordverkehr Roleplay",
     locale: "de_DE",
-    images: [{ url: "/Nord-Verkehr-Wordmark.png", alt: "Nordverkehr Wordmark" }],
+    images: [{ url: "/brand/og.png", width: 1200, height: 630, alt: "Nordverkehr Bewerbung – Logo" }],
   },
   twitter: { card: "summary_large_image" },
 };
