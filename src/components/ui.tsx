@@ -40,7 +40,7 @@ export function PageHero({
   compact?: boolean;
 }) {
   return (
-    <section className={cn("relative overflow-hidden", compact ? "pt-28 pb-8 sm:pt-32" : "pt-32 pb-12 sm:pt-40 sm:pb-16")}>
+    <section className={cn("relative overflow-hidden", compact ? "pt-24 pb-6 sm:pt-28" : "pt-28 pb-8 sm:pt-32 sm:pb-10")}>
       <div className="absolute inset-0 nv-hero-glow pointer-events-none" aria-hidden />
       <div className="absolute inset-0 nv-grid-bg opacity-60 pointer-events-none" aria-hidden />
       <Container className="relative">
@@ -147,7 +147,7 @@ export function Avatar({
 export function EmptyState({ icon: IconC, title, children, action }: { icon?: Icon; title: string; children?: ReactNode; action?: ReactNode }) {
   const I = IconC ?? UsersThree;
   return (
-    <div className="nv-card p-10 text-center flex flex-col items-center gap-3">
+    <div className="nv-card p-7 text-center flex flex-col items-center gap-3">
       <div className="h-12 w-12 rounded-xl grid place-items-center bg-red-soft text-red-text">
         <I size={24} aria-hidden />
       </div>

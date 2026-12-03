@@ -46,7 +46,7 @@ export const metadata: Metadata = { title: "Bewerbung", robots: { index: false }
 
 export default function ApplicationDetailPage({ params, searchParams }: PageProps<"/dashboard/[id]">) {
   return (
-    <section className="pt-28 sm:pt-32">
+    <section className="pt-24 sm:pt-28">
       <Container>
         <Suspense fallback={<div className="nv-skeleton h-[40rem]" />}>
           <Detail params={params} searchParams={searchParams} />

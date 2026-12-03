@@ -102,8 +102,27 @@
   --font-mono: var(--font-jetbrains), "JetBrains Mono", ui-monospace, monospace;
 }
 
+/* Kompakt: kleinere Überschriften (Grundgröße kommt über html font-size) */
+@theme {
+  /* kleine Schriften nicht mitschrumpfen lassen: Fließtext bleibt ≥ 13 px */
+  --text-xs: 0.8rem;
+  --text-sm: 0.93rem;
+  --text-3xl: 1.6rem;
+  --text-3xl--line-height: 1.2;
+  --text-4xl: 1.9rem;
+  --text-4xl--line-height: 1.15;
+  --text-5xl: 2.3rem;
+  --text-5xl--line-height: 1.1;
+  --text-6xl: 2.75rem;
+  --text-6xl--line-height: 1.05;
+  --text-7xl: 3.2rem;
+  --text-7xl--line-height: 1;
+}
+
 @layer base {
   html {
+    /* Kompakt: 1rem = 14px – Schrift, Abstände und Polster werden überall kleiner */
+    font-size: 87.5%;
     background: var(--nv-bg);
     color: var(--nv-text);
     -webkit-text-size-adjust: 100%;
@@ -113,14 +132,16 @@
     background: var(--nv-bg);
     color: var(--nv-text);
     font-family: var(--font-sans);
-    font-size: 16px;
-    line-height: 1.6;
+    font-size: 1rem;
+    line-height: 1.55;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
   }
-  @media (min-width: 640px) {
-    body { font-size: 17px; }
+  /* Handy: Tippflächen nicht unter 36 px, auch wenn alles kompakter ist */
+  @media (pointer: coarse) {
+    button, [role="button"], select { min-height: 36px; }
+    button { min-width: 36px; }
   }
   h1, h2, h3 {
     line-height: 1.1;
@@ -156,7 +177,7 @@
 
   .nv-label {
     font-family: var(--font-mono);
-    font-size: 0.7rem;
+    font-size: 0.75rem;
     font-weight: 500;
     letter-spacing: 0.18em;
     text-transform: uppercase;
@@ -183,7 +204,7 @@
   .nv-card {
     background: var(--nv-card);
     border: 1px solid var(--nv-border);
-    border-radius: 16px;
+    border-radius: 12px;
   }
   [data-theme="light"] .nv-card {
     box-shadow: 0 1px 2px rgba(10, 10, 12, 0.04);
@@ -201,9 +222,9 @@
     display: inline-flex;
     align-items: center;
     gap: 0.4rem;
-    padding: 0.25rem 0.75rem;
+    padding: 0.2rem 0.65rem;
     border-radius: 999px;
-    font-size: 0.75rem;
+    font-size: 0.8rem;
     font-weight: 500;
     letter-spacing: 0.02em;
     background: color-mix(in srgb, var(--nv-text) 5%, transparent);
@@ -228,8 +249,9 @@
     align-items: center;
     justify-content: center;
     gap: 0.5rem;
-    padding: 0.65rem 1.35rem;
-    border-radius: 10px;
+    padding: 0.5rem 1rem;
+    min-height: 2.5rem;
+    border-radius: 9px;
     font-size: 0.9rem;
     font-weight: 600;
     letter-spacing: 0.01em;
@@ -248,9 +270,14 @@
     transform: none !important;
   }
   .nv-btn-sm {
-    padding: 0.4rem 0.8rem;
-    font-size: 0.8rem;
+    padding: 0.3rem 0.7rem;
+    min-height: 2.1rem;
+    font-size: 0.82rem;
     border-radius: 8px;
+  }
+  /* Handy: kompakte Knöpfe bleiben gut tippbar */
+  @media (pointer: coarse) {
+    .nv-btn, .nv-btn-sm { min-height: 36px; }
   }
   .nv-btn-primary {
     background: var(--nv-red);
@@ -324,8 +351,8 @@
     width: 100%;
     background: var(--nv-input);
     border: 1px solid var(--nv-border);
-    border-radius: 10px;
-    padding: 0.7rem 0.9rem;
+    border-radius: 9px;
+    padding: 0.5rem 0.75rem;
     color: var(--nv-text);
     font-size: 0.95rem;
     line-height: 1.5;
@@ -341,7 +368,7 @@
   .nv-input[aria-invalid="true"] {
     border-color: color-mix(in srgb, var(--tone-danger) 60%, transparent);
   }
-  textarea.nv-input { resize: vertical; min-height: 7rem; }
+  textarea.nv-input { resize: vertical; min-height: 6rem; }
   select.nv-input {
     appearance: none;
     background-image: linear-gradient(45deg, transparent 50%, var(--nv-muted) 50%), linear-gradient(135deg, var(--nv-muted) 50%, transparent 50%);
@@ -357,8 +384,8 @@
     color: var(--nv-text);
     margin-bottom: 0.35rem;
   }
-  .nv-help { font-size: 0.82rem; color: var(--nv-muted); }
-  .nv-error { font-size: 0.82rem; color: var(--tone-danger); }
+  .nv-help { font-size: 0.88rem; color: var(--nv-muted); }
+  .nv-error { font-size: 0.88rem; color: var(--tone-danger); }
 
   .nv-check {
     appearance: none;
@@ -400,17 +427,17 @@
 
   .nv-table th {
     font-family: var(--font-mono);
-    font-size: 0.68rem;
+    font-size: 0.74rem;
     font-weight: 500;
     letter-spacing: 0.14em;
     text-transform: uppercase;
     color: var(--nv-faint);
     text-align: left;
-    padding: 0.75rem 1rem;
+    padding: 0.55rem 0.8rem;
     white-space: nowrap;
   }
   .nv-table td {
-    padding: 0.85rem 1rem;
+    padding: 0.55rem 0.8rem;
     border-top: 1px solid var(--nv-border);
     vertical-align: middle;
   }
@@ -508,7 +535,7 @@
 }
 
 /* Lesbarkeit (Schalter im Fußbereich): größere Schrift skaliert alles (rem), Kontrast hebt graue Texte und Linien an */
-html[data-text="large"] { font-size: 112.5%; }
+html[data-text="large"] { font-size: 100%; }
 html[data-contrast="high"] {
   --nv-text-2: rgba(255, 255, 255, 0.92);
   --nv-muted: rgba(255, 255, 255, 0.82);

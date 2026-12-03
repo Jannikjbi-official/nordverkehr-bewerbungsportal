@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "Kein Zugriff", robots: { index: fals
 
 export default function NoAccessPage() {
   return (
-    <section className="pt-36 pb-16">
+    <section className="pt-28 pb-12">
       <Container>
         <div className="mx-auto max-w-lg text-center nv-anim">
           <div className="mx-auto h-14 w-14 rounded-2xl grid place-items-center bg-red-soft text-red-text border border-red-line">

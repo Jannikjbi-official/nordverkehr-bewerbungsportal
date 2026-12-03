@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "So läuft dein Gespräch", descripti
 /** Öffentliche Seite zur Vorbereitung aufs Bewerbungsgespräch (Text im Admin-Bereich anpassbar). */
 export default function InterviewPrepPage() {
   return (
-    <section className="pt-28 sm:pt-32 pb-12">
+    <section className="pt-24 sm:pt-28 pb-10">
       <Container>
         <div className="mx-auto max-w-2xl space-y-6">
           <header>

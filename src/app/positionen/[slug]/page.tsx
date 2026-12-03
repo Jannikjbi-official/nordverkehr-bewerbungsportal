@@ -39,7 +39,7 @@ async function PositionDetail({ params }: Pick<PageProps<"/positionen/[slug]">, 
 
   return (
     <>
-      <section className="relative overflow-hidden pt-32 pb-10 sm:pt-40">
+      <section className="relative overflow-hidden pt-28 pb-8 sm:pt-32">
         <div className="absolute inset-0 nv-hero-glow pointer-events-none" aria-hidden />
         <Container className="relative">
           <Link href={isTeam ? "/#positionen" : "/#bewerben"} className="nv-btn nv-btn-quiet nv-btn-sm -ml-3 mb-6">

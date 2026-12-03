@@ -33,7 +33,7 @@ export const metadata: Metadata = {
 
 export default function ApplyPage({ params }: PageProps<"/bewerben/[slug]">) {
   return (
-    <section className="pt-28 sm:pt-32 pb-12">
+    <section className="pt-24 sm:pt-28 pb-10">
       <Container>
         <Suspense fallback={<FormSkeleton />}>
           <Apply params={params} />

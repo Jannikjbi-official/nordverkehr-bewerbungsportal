@@ -75,7 +75,7 @@ export default function HomePage() {
         </ol>
       </Container>
 
-      <section id="bewerben" className="scroll-mt-28 pt-24">
+      <section id="bewerben" className="scroll-mt-28 pt-16">
         <Container>
           <SectionTitle label="Bewerben" title="Wo willst du" emphasis="mitmachen?">
             Drei Wege zu Nordverkehr – jeder mit eigenem Formular. Du kannst dich für mehrere gleichzeitig bewerben.
@@ -86,7 +86,7 @@ export default function HomePage() {
         </Container>
       </section>
 
-      <section id="positionen" className="scroll-mt-28 pt-24">
+      <section id="positionen" className="scroll-mt-28 pt-16">
         <Container>
           <SectionTitle label="Team // Offene Stellen" title="Wir suchen" emphasis="Verstärkung.">
             Nordverkehr ist ein Community-Projekt – die Mitarbeit im Team ist ehrenamtlich. Klick auf eine Rolle, um Aufgaben
